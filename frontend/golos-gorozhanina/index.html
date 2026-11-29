@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голос Горожанина — Якутск</title>
+<meta name="theme-color" content="#32384B">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+<div class="top"><div class="c">
+  <button class="tool auth-link" id="auth-open" type="button" data-i18n="top.guest">Вход на платформу</button>
+  <div class="row" style="gap:8px">
+    <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" data-i18n-aria="a11y.label" aria-label="Версия для слабовидящих">
+      <svg class="ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#CB9E5C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span class="tl" data-i18n="a11y.label">Версия для слабовидящих</span>
+    </button>
+    <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">РУС</button>
+    <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">САХА</button>
+  </div>
+</div></div>
+
+<header class="hd"><div class="c">
+  <a class="brand" href="#/">
+    <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
+    <div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
+  </a>
+  <nav class="nav" data-i18n-aria="nav.label" aria-label="Основное меню">
+    <a href="#/ideas" class="cur" aria-current="page" data-i18n="nav.ideas">Идеи</a>
+    <a href="#/votes" data-i18n="nav.votes">Голосования</a>
+    <a href="#/results" data-i18n="nav.results">Результаты</a>
+    <a href="#/before-after" data-i18n="nav.beforeAfter">Было — Стало</a>
+  </nav>
+</div></header>
+
+<main id="main" tabindex="-1">
+  <!-- #view: сюда экраны подставляются по hash-маршруту; пока — главный экран из макета -->
+  <div id="view">
+  <section style="background:var(--alt);padding:48px 0"><div class="c hero">
+    <div>
+      <h1 style="font-size:40px" data-i18n="hero.title">Ваш голос влияет на развитие Якутска</h1>
+      <p class="mut" style="font-size:20px;max-width:46ch;margin:16px 0 32px" data-i18n="hero.lead">Предлагайте идеи для своего округа, поддерживайте идеи соседей и голосуйте за благоустройство.</p>
+      <div class="row" style="gap:16px">
+        <a class="btn p main" href="#/submit" data-i18n="hero.propose">Предложить идею</a>
+        <a class="btn s main" href="#/votes" data-i18n="hero.allVotes">Все голосования</a>
+      </div>
+    </div>
+    <div class="card gold">
+      <div class="row" style="margin-bottom:12px">
+        <span class="badge b-gold" data-i18n="vote.badge">Идёт голосование</span>
+        <span class="row mut t-sm" style="gap:6px"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B4A12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="vote.daysLeft">Осталось 12 дней</span></span>
+      </div>
+      <h2 style="font-size:24px" data-i18n="vote.question">Поддерживаете ли вы установку 3 фонарей во дворе ул. Автодорожная, 12?</h2>
+      <p class="mut" style="margin:12px 0 20px;font-size:16px" data-i18n="vote.until">Голосование до 10 декабря 2026</p>
+      <a class="btn p main blk" href="#/vote/1" style="justify-content:center" data-i18n="vote.cta">Проголосовать</a>
+    </div>
+  </div></section>
+
+  <section style="padding:48px 0 64px"><div class="c">
+    <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:16px">
+      <h2 style="font-size:32px" data-i18n="ideas.title">Идеи жителей</h2>
+      <div class="fl"><label for="district" data-i18n="filter.district">Округ</label>
+        <select class="sel" id="district"><option value="all" data-i18n="filter.allDistricts">Все округа</option><option value="avtodor" data-i18n="dist.avtodor">Автодорожный округ</option><option value="gagarin" data-i18n="dist.gagarin">Гагаринский округ</option><option value="saisar" data-i18n="dist.saisar">Сайсарский округ</option><option value="prigorod" data-i18n="dist.prigorod">Село Пригородный</option></select></div>
+    </div>
+    <div class="tabs" role="tablist" style="margin-bottom:24px"><button class="tab on" type="button" role="tab" aria-selected="true" data-filter="all" data-i18n="tab.all">Все</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="moderation" data-i18n="status.moderation">На модерации</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="support" data-i18n="status.support">Сбор поддержки</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="voting" data-i18n="status.voting">Идёт голосование</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="work" data-i18n="status.work">В работе</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="done" data-i18n="status.done">Реализовано</button></div>
+    <div class="grid3" id="ideas-grid">
+    <article class="card idea" data-status="voting" data-district="avtodor">
+      <div><span class="badge b-gold" data-i18n="status.voting">Идёт голосование</span></div>
+      <h3 style="font-size:22px">Освещение во дворе дома по ул. Автодорожная, 12</h3>
+      <p class="mut t-md">Во дворе между домами 12 и 14 нет фонарей. Зимой темно уже в 16:00, дети и пожилые люди боятся выходить.</p>
+      <p class="mut t-sm">Автодорожный округ · 10 ноября 2026</p>
+      <div class="foot"><span class="fw" data-i18n="idea.pollOpen">Опрос открыт до 10 декабря</span><a class="btn p blk" href="#/vote/1" data-i18n="vote.cta">Проголосовать</a></div>
+    </article>
+    <article class="card idea" data-status="moderation" data-district="avtodor">
+      <div><span class="badge b-gray" data-i18n="status.moderation">На модерации</span></div>
+      <h3 style="font-size:22px">Скамейки во дворе дома по ул. Автодорожная, 14</h3>
+      <p class="mut t-md">Во дворе негде присесть. Прошу установить две скамейки у детской площадки.</p>
+      <p class="mut t-sm">Автодорожный округ · 27 ноября 2026</p>
+      <div class="foot"><span class="fw" data-i18n="idea.moderating">Ваша идея проверяется модератором</span></div>
+    </article>
+    <article class="card idea" data-status="support" data-district="avtodor">
+      <div><span class="badge b-info" data-i18n="status.support">Сбор поддержки</span></div>
+      <h3 style="font-size:22px">Ремонт проезда между домами 8 и 10</h3>
+      <p class="mut t-md">Проезд разбит, весной стоит вода. Прошу заасфальтировать участок.</p>
+      <p class="mut t-sm">Автодорожный округ · 20 ноября 2026</p>
+      <div class="foot"><div><div class="pb" role="img" data-i18n-aria="idea.supportAria" data-i18n-params='{"n":87,"max":150}' aria-label="87 из 150"><div style="width:58%"></div></div><span class="mut t-sm" data-i18n="idea.supportCount" data-i18n-params='{"n":87,"max":150}'>87 из 150 голосов поддержки</span></div><button class="btn s blk" type="button" data-i18n="idea.support">Поддержать</button></div>
+    </article>
+    <article class="card idea" data-status="support" data-district="prigorod">
+      <div><span class="badge b-info" data-i18n="status.support">Сбор поддержки</span></div>
+      <h3 style="font-size:22px">Остановка с обогревом на Пригородном шоссе</h3>
+      <p class="mut t-md">Ожидание автобуса на морозе опасно для детей и пожилых. Прошу установить остановку с обогревом.</p>
+      <p class="mut t-sm">Село Пригородный · 18 ноября 2026</p>
+      <div class="foot"><div><div class="pb" role="img" data-i18n-aria="idea.supportAria" data-i18n-params='{"n":64,"max":150}' aria-label="64 из 150"><div style="width:43%"></div></div><span class="mut t-sm" data-i18n="idea.supportCount" data-i18n-params='{"n":64,"max":150}'>64 из 150 голосов поддержки</span></div><button class="btn blk" type="button" disabled data-i18n="idea.support">Поддержать</button><p class="lock"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6B7A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span data-i18n="idea.districtOnly" data-i18n-params='{"district":"@dist.prigorod.of"}'>Поддержать могут жители: села Пригородный</span></p></div>
+    </article>
+    <article class="card idea" data-status="work" data-district="gagarin">
+      <div><span class="badge b-work" data-i18n="status.work">В работе</span></div>
+      <h3 style="font-size:22px">Детская площадка во дворе школы</h3>
+      <p class="mut t-md">Площадка во дворе школы изношена. Прошу заменить качели и горку.</p>
+      <p class="mut t-sm">Гагаринский округ · 2 октября 2026</p>
+      <div class="foot"><span class="fw" data-i18n="idea.inWork">Идея принята в работу</span><a class="btn s blk" href="#/idea/5" data-i18n="idea.follow">Следить за ходом</a></div>
+    </article>
+    <article class="card idea" data-status="done" data-district="saisar">
+      <div><span class="badge b-ok" data-i18n="status.done">Реализовано</span></div>
+      <h3 style="font-size:22px">Расчистка тротуаров у школы</h3>
+      <p class="mut t-md">Тротуары у школы зимой не чистят, дети идут по проезжей части. Прошу организовать расчистку.</p>
+      <p class="mut t-sm">Сайсарский округ · 5 сентября 2026</p>
+      <div class="foot"><span class="fw" data-i18n="idea.done">Идея реализована</span><a class="btn s blk" href="#/before-after" data-i18n="idea.viewBA">Смотреть «Было — Стало»</a></div>
+    </article>
+    </div>
+  </div></section>
+  </div>
+</main>
+
+<div class="ov" id="auth-modal" hidden aria-hidden="true">
+  <section class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button class="modal-close" type="button" data-close-modal="auth-modal" aria-label="Закрыть">×</button>
+    <h2 id="auth-title">Вход на платформу</h2>
+    <p class="mut">Введите номер телефона. Для демо-контура код подтверждения: 1234.</p>
+    <form id="auth-form">
+      <div class="fld"><label for="auth-phone">Телефон</label><input class="inp" id="auth-phone" name="phone" type="tel" placeholder="+7 999 000-00-00" required></div>
+      <div class="fld" id="auth-code-wrap" hidden><label for="auth-code">Код из СМС</label><input class="inp" id="auth-code" name="code" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+      <div class="modal-actions"><button class="btn s" type="button" data-close-modal="auth-modal">Отмена</button><button class="btn p" id="auth-submit" type="submit">Получить код</button></div>
+      <p class="form-status" id="auth-status" role="status"></p>
+    </form>
+  </section>
+</div>
+
+<div class="ov" id="submit-modal" hidden aria-hidden="true">
+  <section class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="submit-title">
+    <button class="modal-close" type="button" data-close-modal="submit-modal" aria-label="Закрыть">×</button>
+    <h2 id="submit-title">Предложить идею</h2>
+    <p class="mut">Опишите изменение городской среды. После отправки идея попадёт на модерацию.</p>
+    <form id="submit-form">
+      <div class="fld"><label for="idea-title">Название</label><input class="inp" id="idea-title" required maxlength="180"></div>
+      <div class="fld"><label for="idea-description">Описание</label><textarea class="inp ta" id="idea-description" required maxlength="2000"></textarea></div>
+      <div class="fld"><label for="idea-district">Округ</label><select class="sel" id="idea-district" required><option value="1">Автодорожный округ</option><option value="2">Гагаринский округ</option><option value="3">Сайсарский округ</option><option value="4">Центральный округ</option><option value="5">Пригородный</option></select></div>
+      <div class="fld"><label for="idea-photo">Ссылка на фото (необязательно)</label><input class="inp" id="idea-photo" type="url" placeholder="https://..."></div>
+      <div class="modal-actions"><button class="btn s" type="button" data-close-modal="submit-modal">Отмена</button><button class="btn p" type="submit">Отправить на модерацию</button></div>
+      <p class="form-status" id="submit-status" role="status"></p>
+    </form>
+  </section>
+</div>
+
+<div class="ov" id="vote-modal" hidden aria-hidden="true">
+  <section class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="vote-title">
+    <button class="modal-close" type="button" data-close-modal="vote-modal" aria-label="Закрыть">×</button>
+    <h2 id="vote-title">Голосование</h2>
+    <p class="mut" id="vote-question"></p>
+    <form id="vote-form"><div id="vote-options" class="vote-options"></div><div class="modal-actions"><button class="btn s" type="button" data-close-modal="vote-modal">Закрыть</button><button class="btn p" type="submit">Проголосовать</button></div><p class="form-status" id="vote-status" role="status"></p></form>
+  </section>
+</div>
+
+<footer class="site-footer"><div class="c">
+  <span data-i18n="footer.org">Городской округ «Город Якутск»</span>
+  <span data-i18n="footer.demo">Прототип. Хакатон «Зимний 2026», трек №3</span>
+</div></footer>
+
+<script src="i18n/ru.js"></script>
+<script src="i18n/sah.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

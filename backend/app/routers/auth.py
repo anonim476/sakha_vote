@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..config import get_settings
 from ..deps import get_current_user
 from ..models import District, User
 from ..schemas import DistrictIn, RequestCodeIn, TokenOut, UserOut, VerifyCodeIn
@@ -41,7 +42,8 @@ def verify_code(payload: VerifyCodeIn, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid or expired verification code")
     user = db.scalar(select(User).where(User.phone == phone))
     if not user:
-        user = User(phone=phone, district_id=payload.district_id)
+        role = "admin" if phone in {item.strip() for item in get_settings().admin_phones.split(",") if item.strip()} else "user"
+        user = User(phone=phone, district_id=payload.district_id, role=role)
         db.add(user)
     elif payload.district_id is not None:
         user.district_id = payload.district_id

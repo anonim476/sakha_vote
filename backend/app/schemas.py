@@ -27,6 +27,9 @@ class UserOut(ORMModel):
     district_id: int | None
     role: str
 
+class RoleUpdateIn(BaseModel):
+    role: str = Field(pattern="^(user|moderator|admin)$")
+
 
 class TokenOut(BaseModel):
     access_token: str

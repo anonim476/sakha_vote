@@ -39,6 +39,8 @@
     me: function () { return request('/api/auth/me'); },
     setDistrict: function (districtId) { return request('/api/auth/district', { method: 'POST', body: JSON.stringify({ district_id: districtId }) }); },
     moderatorQueue: function () { return request('/api/admin/moderation/queue'); },
+    users: function () { return request('/api/admin/users'); },
+    setRole: function (userId, role) { return request('/api/admin/users/' + userId + '/role', { method: 'PATCH', body: JSON.stringify({ role: role }) }); },
     moderate: function (ideaId, decision, reason) { return request('/api/admin/ideas/' + ideaId + '/moderate', { method: 'POST', body: JSON.stringify({ decision: decision, reason: reason || null }) }); },
     ideas: function () { return request('/api/ideas'); },
     surveys: function () { return request('/api/surveys'); },

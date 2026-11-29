@@ -7,9 +7,25 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import require_moderator
 from ..models import Initiative, InitiativeStatus, ModerationAction, Survey, SurveyOption, SurveyStatus, User, Vote
-from ..schemas import CloseSurveyOut, InitiativeOut, ModerateIn, StatusUpdateIn, SurveyCreate, SurveyOut
+from ..schemas import CloseSurveyOut, InitiativeOut, ModerateIn, RoleUpdateIn, StatusUpdateIn, SurveyCreate, SurveyOut, UserOut
 
 router = APIRouter(prefix="/api/admin", tags=["moderation"])
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(_: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    return list(db.scalars(select(User).order_by(User.id)))
+
+@router.patch("/users/{user_id}/role", response_model=UserOut)
+def update_user_role(user_id: int, payload: RoleUpdateIn, actor: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    if actor.role != "admin":
+        raise HTTPException(status_code=403, detail="Only an admin can assign roles")
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.role = payload.role
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 def log_action(db: Session, moderator: User, entity_type: str, entity_id: int, action: str, comment: str | None = None):

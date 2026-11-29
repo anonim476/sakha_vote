@@ -63,7 +63,7 @@
     <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:16px">
       <h2 style="font-size:32px" data-i18n="ideas.title">Идеи жителей</h2>
       <div class="fl"><label for="district" data-i18n="filter.district">Округ</label>
-        <select class="sel" id="district"><option value="all" data-i18n="filter.allDistricts">Все округа</option><option value="avtodor" data-i18n="dist.avtodor">Автодорожный округ</option><option value="gagarin" data-i18n="dist.gagarin">Гагаринский округ</option><option value="saisar" data-i18n="dist.saisar">Сайсарский округ</option><option value="prigorod" data-i18n="dist.prigorod">Село Пригородный</option></select></div>
+        <select class="sel" id="district"><option value="all" data-i18n="filter.allDistricts">Все округа</option><option value="1">Автодорожный округ</option><option value="2">Гагаринский округ</option><option value="3">Сайсарский округ</option><option value="4">Центральный округ</option><option value="5">Пригородный</option><option value="6">Марха</option><option value="7">Промышленный округ</option><option value="8">Кангалассы</option><option value="9">Табага</option><option value="10">Хатассы</option><option value="11">Тулагино</option><option value="12">Капитоновка</option><option value="13">Маган</option><option value="14">Сырдах</option><option value="15">Жатай</option></select></div>
     </div>
     <div class="tabs" role="tablist" style="margin-bottom:24px"><button class="tab on" type="button" role="tab" aria-selected="true" data-filter="all" data-i18n="tab.all">Все</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="moderation" data-i18n="status.moderation">На модерации</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="support" data-i18n="status.support">Сбор поддержки</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="voting" data-i18n="status.voting">Идёт голосование</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="work" data-i18n="status.work">В работе</button><button class="tab" type="button" role="tab" aria-selected="false" data-filter="done" data-i18n="status.done">Реализовано</button></div>
     <div class="grid3" id="ideas-grid">
@@ -120,7 +120,7 @@
     <h2 id="auth-title">Вход на платформу</h2>
     <p class="mut">Введите номер телефона. Для демо-контура код подтверждения: 1234.</p>
     <form id="auth-form">
-      <div class="fld"><label for="auth-phone">Телефон</label><input class="inp" id="auth-phone" name="phone" type="tel" placeholder="+7 999 000-00-00" required></div>
+      <div class="fld"><label for="auth-phone">Телефон</label><input class="inp" id="auth-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" pattern="\+?7[\s\-()]?\d{3}[\s\-()]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}" placeholder="+7 999 000-00-00" required><p class="hint">Номер нужен для отправки кода подтверждения</p></div>
       <div class="fld" id="auth-code-wrap" hidden><label for="auth-code">Код из СМС</label><input class="inp" id="auth-code" name="code" inputmode="numeric" maxlength="4" placeholder="1234"></div>
       <div class="modal-actions"><button class="btn s" type="button" data-close-modal="auth-modal">Отмена</button><button class="btn p" id="auth-submit" type="submit">Получить код</button></div>
       <p class="form-status" id="auth-status" role="status"></p>

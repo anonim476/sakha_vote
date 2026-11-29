@@ -11,9 +11,13 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     return fetch(base + path, Object.assign({}, options, { headers: headers })).then(function (res) {
       return res.text().then(function (body) {
-        var data = body ? JSON.parse(body) : null;
+        var data = null;
+        if (body) { try { data = JSON.parse(body); } catch (e) { data = { detail: body }; } }
         if (!res.ok) {
-          var err = new Error((data && (data.detail || data.message)) || ('HTTP ' + res.status));
+          var detail = data && (data.detail || data.message);
+          if (Array.isArray(detail)) detail = detail.map(function (item) { return item.msg || item.message || String(item); }).join('. ');
+          if (detail && typeof detail === 'object') detail = detail.message || JSON.stringify(detail);
+          var err = new Error(detail || ('Ошибка ' + res.status));
           err.status = res.status;
           err.data = data;
           throw err;

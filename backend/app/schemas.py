@@ -1,0 +1,126 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RequestCodeIn(BaseModel):
+    phone: str = Field(min_length=10, max_length=20)
+
+
+class VerifyCodeIn(BaseModel):
+    phone: str
+    code: str = Field(min_length=4, max_length=6)
+    district_id: int | None = None
+
+
+class DistrictIn(BaseModel):
+    district_id: int
+
+
+class UserOut(ORMModel):
+    id: int
+    phone: str
+    district_id: int | None
+    role: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class InitiativeCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(min_length=10)
+    district_id: int
+    photo_url: str | None = None
+
+
+class InitiativeOut(ORMModel):
+    id: int
+    author_id: int
+    title: str
+    description: str
+    district_id: int
+    photo_url: str | None
+    status: str
+    reject_reason: str | None
+    assignee: str | None
+    deadline: datetime | None
+    result_photo_url: str | None
+    result_comment: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ModerateIn(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class SupportOut(BaseModel):
+    idea_id: int
+    support_count: int
+    status: str
+
+
+class SurveyOptionIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+class SurveyCreate(BaseModel):
+    idea_id: int | None = None
+    title: str = Field(min_length=3, max_length=200)
+    scope: str = Field(default="district", pattern="^(district|city)$")
+    district_id: int | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    options: list[SurveyOptionIn] = Field(min_length=2, max_length=10)
+
+
+class SurveyOptionOut(ORMModel):
+    id: int
+    text: str
+
+
+class SurveyOut(ORMModel):
+    id: int
+    idea_id: int | None
+    title: str
+    scope: str
+    district_id: int | None
+    starts_at: datetime
+    ends_at: datetime | None
+    status: str
+    options: list[SurveyOptionOut]
+
+
+class VoteIn(BaseModel):
+    survey_id: int
+    option_id: int
+
+
+class VoteOut(BaseModel):
+    survey_id: int
+    option_id: int
+    message: str
+
+
+class StatusUpdateIn(BaseModel):
+    status: str = Field(pattern="^(in_progress|completed)$")
+    assignee: str | None = None
+    deadline: datetime | None = None
+    result_photo_url: str | None = None
+    result_comment: str | None = None
+
+
+class CloseSurveyOut(BaseModel):
+    survey_id: int
+    status: str
+    winning_option_id: int | None
+    message: str

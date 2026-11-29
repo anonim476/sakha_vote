@@ -37,6 +37,9 @@
       });
     },
     me: function () { return request('/api/auth/me'); },
+    setDistrict: function (districtId) { return request('/api/auth/district', { method: 'POST', body: JSON.stringify({ district_id: districtId }) }); },
+    moderatorQueue: function () { return request('/api/admin/moderation/queue'); },
+    moderate: function (ideaId, decision, reason) { return request('/api/admin/ideas/' + ideaId + '/moderate', { method: 'POST', body: JSON.stringify({ decision: decision, reason: reason || null }) }); },
     ideas: function () { return request('/api/ideas'); },
     surveys: function () { return request('/api/surveys'); },
     support: function (ideaId) { return request('/api/ideas/' + ideaId + '/support', { method: 'POST' }); },

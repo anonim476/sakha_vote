@@ -58,3 +58,8 @@ def set_district(payload: DistrictIn, user: User = Depends(get_current_user), db
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)):
+    return user

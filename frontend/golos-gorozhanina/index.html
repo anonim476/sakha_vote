@@ -33,6 +33,7 @@
     <a href="#/votes" data-i18n="nav.votes">Голосования</a>
     <a href="#/results" data-i18n="nav.results">Результаты</a>
     <a href="#/before-after" data-i18n="nav.beforeAfter">Было — Стало</a>
+    <a href="#/profile">Профиль</a><a href="#/moderation" id="moderation-link" hidden>Модерация</a>
   </nav>
 </div></header>
 
@@ -113,6 +114,10 @@
   </div></section>
   </div>
 </main>
+
+<div class="ov" id="profile-modal" hidden aria-hidden="true"><section class="modal modal-form" role="dialog" aria-modal="true"><button class="modal-close" type="button" data-close-modal="profile-modal">×</button><h2>Профиль</h2><p class="mut" id="profile-phone"></p><form id="profile-form"><div class="fld"><label for="profile-district">Ваш округ</label><select class="sel" id="profile-district" required></select></div><div class="modal-actions"><button class="btn s" type="button" data-close-modal="profile-modal">Отмена</button><button class="btn p" type="submit">Сохранить округ</button></div><p class="form-status" id="profile-status" role="status"></p></form></section></div>
+
+<div class="ov" id="moderation-modal" hidden aria-hidden="true"><section class="modal modal-form moderation-modal" role="dialog" aria-modal="true"><button class="modal-close" type="button" data-close-modal="moderation-modal">×</button><h2>Модерация инициатив</h2><p class="mut">Проверьте описание и фото, затем примите инициативу или укажите причину отказа.</p><div id="moderation-list"></div><p class="form-status" id="moderation-status" role="status"></p></section></div>
 
 <div class="ov" id="auth-modal" hidden aria-hidden="true">
   <section class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="auth-title">

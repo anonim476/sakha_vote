@@ -11,6 +11,7 @@ os.environ.update(
     DEMO_CODE="1234",
     STAFF_CODE="",
     DEMO_DATA="false",
+    SUPPORT_THRESHOLD="2",
 )
 
 import pytest

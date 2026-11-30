@@ -68,7 +68,9 @@ def test_seed_creates_example_initiative_and_active_survey(client):
         with SessionLocal() as db:
             seed_demo(db)
     ideas = client.get("/api/ideas").json()
-    assert [idea["title"] for idea in ideas] == ["Освещение во дворе дома по ул. Автодорожная, 12"]
+    assert len(ideas) == 4
+    assert "Освещение во дворе дома по ул. Автодорожная, 12" in [idea["title"] for idea in ideas]
+    assert [row["votes"] for row in client.get("/api/results", params={"survey_id": 1}).json()["results"]] == [6, 2, 1]
     with SessionLocal() as db:
         from app.models import Survey
         survey = db.get(Survey, 1)

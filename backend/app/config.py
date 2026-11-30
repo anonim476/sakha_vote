@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     demo_code: str = "1234"
     # Если задан, модераторы и администраторы входят только по этому коду.
     staff_code: str = ""
+    support_threshold: int = 3
     # Тестовые данные (seed) в пустой базе (только при DEBUG=true).
     demo_data: bool = True
 

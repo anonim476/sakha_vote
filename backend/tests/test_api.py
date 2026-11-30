@@ -34,5 +34,6 @@ def test_phone_normalization():
 
 def test_openapi_contains_auth_contract():
     paths = app.openapi()["paths"]
-    for path in ("/api/auth/request-code", "/api/auth/verify-code", "/api/auth/me", "/api/auth/district", "/api/districts", "/api/ideas"):
+    for path in ("/api/auth/request-code", "/api/auth/verify-code", "/api/auth/me", "/api/auth/district", "/api/districts", "/api/ideas",
+                 "/api/ideas/{idea_id}/support", "/api/surveys", "/api/vote", "/api/results"):
         assert path in paths

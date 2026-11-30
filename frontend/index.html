@@ -21,6 +21,7 @@
     <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">Рус</button>
     <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">Саха</button>
   </div>
+  <a class="tool" id="auth-link" href="#/login"><span class="full" data-i18n="top.guest">Вход на платформу</span><span class="short" data-i18n="top.enter">Войти</span></a>
 </div></div>
 
 <div class="a11y-bar" id="a11y-panel" hidden><div class="c">
@@ -52,18 +53,27 @@
     <span data-i18n="nav.menu">Меню</span>
   </button>
   <nav class="nav" id="main-nav" data-i18n-aria="nav.label" aria-label="Основное меню">
-    <a href="#main" class="cur" aria-current="page" data-i18n="nav.home">Главная</a>
-    <a href="#how" data-i18n="how.title">Как принять участие</a>
+    <a href="#/" class="cur" aria-current="page" data-i18n="nav.home">Главная</a>
+    <a href="#/ideas" data-i18n="nav.ideas">Идеи</a>
+    <a href="#/votes" data-i18n="nav.votes">Голосования</a>
+    <a href="#/profile" data-i18n="nav.profile">Профиль</a>
   </nav>
 </div></div>
 
 <main id="main" tabindex="-1">
+  <!-- #view: сюда роутер подставляет экраны по hash-маршруту; сейчас внутри — главный экран -->
+  <div id="view">
   <section class="intro"><div class="c intro-grid">
     <div>
       <h1 data-i18n="hero.title">Инициативы и голосования жителей Якутска</h1>
-      <p class="lead" data-i18n="hero.lead">Предложите, что изменить в своём округе, поддержите идеи соседей и проголосуйте. Итоги голосований открыты для всех.</p>
-      <p class="note" data-i18n="soon.note">Прототип в разработке: вход, подача идей и голосование появятся на следующих этапах.</p>
+      <p class="lead" data-i18n="home.lead">Поддержите идеи соседей и проголосуйте по вопросам своего округа.</p>
+      <div class="row" style="gap:16px">
+        <a class="btn p main" href="#/ideas" data-i18n="home.toIdeas">Идеи жителей</a>
+        <a class="btn s main" href="#/votes" data-i18n="hero.allVotes">Текущие голосования</a>
+      </div>
+      <p class="note" data-i18n="soon.note">Прототип в разработке: подача идей с сайта, модерация и раздел «Было — Стало» появятся на следующих этапах.</p>
     </div>
+    <aside class="poll-panel" id="home-poll" aria-labelledby="home-poll-title"><p class="hint" data-i18n="common.loading">Загрузка…</p></aside>
   </div></section>
 
   <section class="sec" id="how"><div class="c">
@@ -75,12 +85,17 @@
       <li><b data-i18n="how.4.t">Голосование и итоги</b><span data-i18n="how.4.d">Результаты видны всем, выполненные работы — в разделе «Было — Стало».</span></li>
     </ol>
   </div></section>
+
+  <div id="home-ideas"></div>
+  </div>
 </main>
 
 <footer class="site-footer">
   <div class="c fc">
     <div><h4 data-i18n="footer.org">Городской округ «Город Якутск»</h4>
       <p><a href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="footer.official">Официальный сайт Окружной администрации города Якутска</a></p></div>
+    <div><h4 data-i18n="footer.sections">Разделы</h4><ul>
+      <li><a href="#/ideas" data-i18n="nav.ideas">Идеи</a></li><li><a href="#/votes" data-i18n="nav.votes">Голосования</a></li></ul></div>
   </div>
   <div class="copy"><div class="c"><span data-i18n="footer.demo">Прототип. Хакатон «Зимний 2026», трек №3</span></div></div>
 </footer>
@@ -88,5 +103,12 @@
 <script src="i18n/ru.js"></script>
 <script src="i18n/sah.js"></script>
 <script src="js/app.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/views/login.js"></script>
+<script src="js/views/ideas.js"></script>
+<script src="js/views/vote.js"></script>
+<script src="js/home.js"></script>
+<script src="js/router.js"></script>
 </body>
 </html>

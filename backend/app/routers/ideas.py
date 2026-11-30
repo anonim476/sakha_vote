@@ -1,14 +1,17 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import get_db
-from ..models import Initiative, InitiativeStatus
-from ..schemas import InitiativeOut
+from ..deps import get_current_user, get_optional_user
+from ..models import District, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, User
+from ..schemas import InitiativeCreate, InitiativeOut, SupportOut
 
 router = APIRouter(prefix="/api/ideas", tags=["ideas"])
 
-# Подача идей, поддержка и модерация — следующий этап (B.5–B.9).
+
 PUBLIC_STATUSES = (
     InitiativeStatus.SUPPORT.value,
     InitiativeStatus.READY_FOR_SURVEY.value,
@@ -19,6 +22,64 @@ PUBLIC_STATUSES = (
 
 
 @router.get("", response_model=list[InitiativeOut])
-def list_ideas(db: Session = Depends(get_db)):
-    query = select(Initiative).where(Initiative.status.in_(PUBLIC_STATUSES)).order_by(Initiative.created_at.desc())
-    return list(db.scalars(query))
+def list_ideas(status: str | None = None, district_id: int | None = None, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    # Идею на модерации видит только её автор. Эндпоинты модератора — следующий этап (B.9).
+    visible = Initiative.status.in_(PUBLIC_STATUSES)
+    if user:
+        visible = or_(visible, Initiative.author_id == user.id)
+    query = select(Initiative).where(visible).order_by(Initiative.created_at.desc())
+    if status:
+        query = query.where(Initiative.status == status)
+    if district_id:
+        query = query.where(Initiative.district_id == district_id)
+    ideas = list(db.scalars(query))
+    counts = dict(db.execute(select(Support.idea_id, func.count(Support.id)).group_by(Support.idea_id)).all())
+    mine = set(db.scalars(select(Support.idea_id).where(Support.user_id == user.id))) if user else set()
+    surveys = dict(db.execute(select(Survey.idea_id, Survey.id).where(Survey.status == SurveyStatus.ACTIVE.value, Survey.idea_id.is_not(None)).order_by(Survey.id)).all())
+    threshold = get_settings().support_threshold
+    return [
+        InitiativeOut.model_validate(idea).model_copy(update={
+            "support_count": counts.get(idea.id, 0),
+            "support_threshold": threshold,
+            "supported": idea.id in mine,
+            "survey_id": surveys.get(idea.id),
+        })
+        for idea in ideas
+    ]
+
+
+@router.post("", response_model=InitiativeOut, status_code=201)
+def create_idea(payload: InitiativeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.district_id:
+        raise HTTPException(status_code=400, detail="Choose your district before submitting an initiative")
+    if user.district_id != payload.district_id:
+        raise HTTPException(status_code=403, detail="Initiative district must match your profile district")
+    if not db.get(District, payload.district_id):
+        raise HTTPException(status_code=404, detail="District not found")
+    idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, photo_url=payload.photo_url)
+    db.add(idea)
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+@router.post("/{idea_id}/support", response_model=SupportOut)
+def support_idea(idea_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if not user.district_id or user.district_id != idea.district_id:
+        raise HTTPException(status_code=403, detail="Only residents of the initiative district can support it")
+    if idea.status != InitiativeStatus.SUPPORT.value:
+        raise HTTPException(status_code=409, detail="Initiative is not collecting support")
+    db.add(Support(user_id=user.id, idea_id=idea.id))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You already supported this initiative")
+    count = db.scalar(select(func.count(Support.id)).where(Support.idea_id == idea.id)) or 0
+    if count >= get_settings().support_threshold:
+        idea.status = InitiativeStatus.READY_FOR_SURVEY.value
+        db.commit()
+    return SupportOut(idea_id=idea.id, support_count=count, status=idea.status)

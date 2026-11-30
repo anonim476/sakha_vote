@@ -122,20 +122,7 @@
     setLang: applyLang,
     apply: apply
   };
-  applyLang(lang);
+  // страница модератора берёт отсюда только настройки отображения (словаря там нет)
+  if (window.I18N) applyLang(lang);
   applyView();
-
-  // меню на узком экране
-  var menuBtn = document.getElementById('menu-btn');
-  var nav = document.getElementById('main-nav');
-  function setMenu(open) {
-    if (!menuBtn || !nav) return;
-    nav.classList.toggle('open', open);
-    menuBtn.setAttribute('aria-expanded', String(open));
-  }
-  if (menuBtn) menuBtn.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
-  if (nav) nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && nav && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); }
-  });
 })();

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .models import District
-from .routers import auth, districts, ideas
+from .routers import auth, districts, ideas, surveys
 from .seed import seed_demo
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
@@ -44,6 +44,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, 
 app.include_router(auth.router)
 app.include_router(districts.router)
 app.include_router(ideas.router)
+app.include_router(surveys.router)
 
 
 @app.get("/health")

@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .models import Topic
+
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -27,6 +29,14 @@ class UserOut(ORMModel):
     district_id: int | None
     role: str
 
+class UserPage(BaseModel):
+    items: list[UserOut]
+    total: int
+
+
+class RoleUpdateIn(BaseModel):
+    role: str = Field(pattern="^(user|moderator|admin)$")
+
 
 class TokenOut(BaseModel):
     access_token: str
@@ -34,18 +44,12 @@ class TokenOut(BaseModel):
     user: UserOut
 
 
-class DistrictOut(BaseModel):
-    id: int
-    code: str
-    name: str
-    group: str
-
-
 class InitiativeCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=10)
     district_id: int
     photo_url: str | None = None
+    topic: Topic = Topic.OTHER
 
 
 class InitiativeOut(ORMModel):
@@ -55,18 +59,63 @@ class InitiativeOut(ORMModel):
     description: str
     district_id: int
     photo_url: str | None
+    topic: str
     status: str
+    reject_reason: str | None
+    assignee: str | None
+    deadline: datetime | None
+    result_photo_url: str | None
+    result_comment: str | None
     created_at: datetime
+    updated_at: datetime
     support_count: int = 0
     support_threshold: int = 0
     supported: bool = False
     survey_id: int | None = None
 
 
+class DistrictOut(BaseModel):
+    id: int
+    code: str
+    name: str
+    group: str
+
+
+class ModerateIn(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    reason: str | None = Field(default=None, max_length=2000)
+    # модератор может исправить тему при проверке
+    topic: Topic | None = None
+
+
+class ActionOut(BaseModel):
+    id: int
+    action: str
+    entity_type: str
+    title: str
+    comment: str | None
+    moderator_phone: str
+    created_at: datetime
+
+
 class SupportOut(BaseModel):
     idea_id: int
     support_count: int
     status: str
+
+
+class SurveyOptionIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+class SurveyCreate(BaseModel):
+    idea_id: int | None = None
+    title: str = Field(min_length=3, max_length=200)
+    scope: str = Field(default="district", pattern="^(district|city)$")
+    district_id: int | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    options: list[SurveyOptionIn] = Field(min_length=2, max_length=10)
 
 
 class SurveyOptionOut(ORMModel):
@@ -110,3 +159,18 @@ class ResultsOut(BaseModel):
     status: str
     total: int
     results: list[ResultRow]
+
+
+class StatusUpdateIn(BaseModel):
+    status: str = Field(pattern="^(in_progress|completed)$")
+    assignee: str | None = None
+    deadline: datetime | None = None
+    result_photo_url: str | None = Field(default=None, max_length=500, pattern="^https?://")
+    result_comment: str | None = None
+
+
+class CloseSurveyOut(BaseModel):
+    survey_id: int
+    status: str
+    winning_option_id: int | None
+    message: str

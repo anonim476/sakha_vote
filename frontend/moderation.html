@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Панель модератора — Голос Горожанина — Якутск</title>
+<meta name="theme-color" content="#32384B">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="mod-page">
+<a class="skip" href="#main">Перейти к содержимому</a>
+
+<div class="top"><div class="c">
+  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
+    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span class="full">Версия для слабовидящих</span><span class="short">Слабовидящим</span>
+  </button>
+  <a class="tool" href="index.html">На платформу</a>
+  <span id="who"></span>
+</div></div>
+
+<div class="a11y-bar" id="a11y-panel" hidden><div class="c">
+  <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
+    <span id="a11y-fs">Размер шрифта</span>
+    <button class="a11y-opt" type="button" data-fs="100" aria-label="Обычный шрифт" style="font-size:18px">А</button>
+    <button class="a11y-opt" type="button" data-fs="125" aria-label="Крупный шрифт" style="font-size:23px">А</button>
+    <button class="a11y-opt" type="button" data-fs="150" aria-label="Очень крупный шрифт" style="font-size:28px">А</button>
+  </div>
+  <div class="a11y-group" role="group" aria-labelledby="a11y-cl">
+    <span id="a11y-cl">Цвета сайта</span>
+    <button class="a11y-opt sw-n" type="button" data-theme="" aria-label="Обычные цвета">Ц</button>
+    <button class="a11y-opt sw-bw" type="button" data-theme="bw" aria-label="Чёрный текст на белом">Ц</button>
+    <button class="a11y-opt sw-wb" type="button" data-theme="wb" aria-label="Белый текст на чёрном">Ц</button>
+  </div>
+  <button class="a11y-reset" type="button">Обычная версия сайта</button>
+</div></div>
+
+<header class="hd"><div class="c">
+  <a class="brand" href="index.html">
+    <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
+    <div><div class="org">Окружная администрация города Якутска</div><div class="bt">Голос Горожанина</div><div class="bs">Служебный раздел</div></div>
+  </a>
+</div></header>
+<div class="mod-title"><div class="c">
+  <h1>Панель модератора</h1>
+  <p>Проверка идей, голосования и ход работ по округам Якутска</p>
+</div></div>
+
+<main id="main" class="c mod-main" tabindex="-1">
+  <div class="mod-layout" id="panel">
+    <nav class="mod-side" aria-label="Разделы панели">
+      <ul>
+        <li><a href="#overview" data-view="overview">Обзор</a></li>
+        <li class="grp" aria-hidden="true">Путь идеи</li>
+        <li><a href="#queue" data-view="queue">На проверке <span class="count" data-count="queue">0</span></a></li>
+        <li><a href="#ready" data-view="ready">Готовы к голосованию <span class="count" data-count="ready">0</span></a></li>
+        <li><a href="#polls" data-view="polls">Голосования <span class="count" data-count="polls">0</span></a></li>
+        <li><a href="#work" data-view="work">В работе <span class="count" data-count="work">0</span></a></li>
+        <li><a href="#done" data-view="done">Реализовано <span class="count" data-count="done">0</span></a></li>
+        <li class="grp" aria-hidden="true">Служебное</li>
+        <li><a href="#journal" data-view="journal">Журнал действий</a></li>
+        <li><a href="#users" data-view="users">Пользователи</a></li>
+      </ul>
+    </nav>
+
+    <div class="mod-content">
+      <div class="mod-head">
+        <h2 id="view-title" tabindex="-1">Обзор</h2>
+        <p id="view-lead" class="mut"></p>
+      </div>
+
+      <form class="mod-filter" id="idea-filter" role="search" hidden>
+        <div class="fl grow"><label for="f-q">Поиск по тексту</label><input class="inp" id="f-q" type="search" autocomplete="off" placeholder="например, освещение"></div>
+        <div class="fl"><label for="f-district">Округ</label><select class="sel" id="f-district"><option value="">Все округа</option></select></div>
+        <div class="fl"><label for="f-topic">Тема</label><select class="sel" id="f-topic"><option value="">Все темы</option></select></div>
+      </form>
+
+      <div id="view" aria-busy="true"><p class="hint">Загрузка…</p></div>
+
+      <section id="users-box" aria-labelledby="view-title" hidden>
+        <form class="user-filter" id="user-filter" role="search">
+          <div class="fl"><label for="user-q">Поиск по номеру</label><input class="inp" id="user-q" type="search" inputmode="tel" autocomplete="off" placeholder="например, 914 111"></div>
+          <div class="fl"><label for="user-role">Показать</label><select class="sel" id="user-role">
+            <option value="staff">Модераторы и администраторы</option>
+            <option value="">Все пользователи</option>
+            <option value="user">Только жители</option>
+          </select></div>
+          <button class="btn s" type="submit">Найти</button>
+        </form>
+        <div id="users"></div>
+        <div class="pager" id="user-pager"></div>
+      </section>
+    </div>
+  </div>
+  <div id="denied" hidden></div>
+  <div class="toast-area" id="status" role="status" aria-live="polite"></div>
+</main>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/moderation.js"></script>
+</body>
+</html>

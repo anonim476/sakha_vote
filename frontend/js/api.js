@@ -2,8 +2,10 @@
 // Округа на экранах обозначаются кодом ('avtodorozhny'), в backend — числовым id;
 // перевод между ними и между статусами делается здесь.
 (function () {
-  // Адрес backend: при локальной разработке — порт 8000; для размещения задать window.API_BASE.
-  var BASE = window.API_BASE != null ? window.API_BASE : 'http://127.0.0.1:8000';
+  // Frontend на отдельном порту (локальная разработка) ходит на :8000,
+  // а при раздаче самим backend — на тот же адрес.
+  var separate = location.protocol === 'file:' || location.port === '8778';
+  var BASE = window.API_BASE != null ? window.API_BASE : (separate ? 'http://127.0.0.1:8000' : '');
   var K_TOKEN = 'golos.token';
   var K_USER = 'golos.user';
   var STATUS = { in_progress: 'work', completed: 'done', ready_for_survey: 'ready' };
@@ -82,7 +84,11 @@
       districtId: districtId,
       status: STATUS[raw.status] || raw.status,
       date: raw.created_at,
+      rejectReason: raw.reject_reason,
       photoUrl: raw.photo_url,
+      topic: raw.topic,
+      resultPhoto: raw.result_photo_url,
+      resultComment: raw.result_comment,
       surveyId: raw.survey_id,
       support: { current: raw.support_count, max: raw.support_threshold },
       supported: raw.supported,
@@ -133,17 +139,27 @@
 
   function ideas(query) {
     var q = query || {};
-    return districtList().then(function (list) {
-      var params = [];
-      if (q.district && q.district !== 'all') params.push('district_id=' + idOf(list, q.district));
-      if (q.status && q.status !== 'all') params.push('status=' + encodeURIComponent(q.status));
-      return call('GET', '/api/ideas' + (params.length ? '?' + params.join('&') : '')).then(function (items) {
-        return items.map(function (raw) { return ideaView(raw, list); });
+    return Promise.all([call('GET', '/api/ideas'), districtList()]).then(function (r) {
+      return r[0].map(function (raw) { return ideaView(raw, r[1]); }).filter(function (i) {
+        return (!q.district || q.district === 'all' || i.districtId === q.district) &&
+          (!q.status || q.status === 'all' || i.status === q.status) &&
+          (!q.topic || q.topic === 'all' || i.topic === q.topic);
       });
     });
   }
 
+  function ideaBody(idea, list) {
+    return {
+      title: idea.title,
+      description: idea.description,
+      district_id: idOf(list, idea.districtId),
+      photo_url: idea.photoUrl || null,
+      topic: idea.topic || 'other'
+    };
+  }
+
   window.API = {
+    topics: ['roads', 'light', 'yard', 'transport', 'clean', 'access', 'other'],
     districts: function () {
       return districtList().then(function (list) {
         var groups = ['cities', 'micro', 'villages', 'nasleg'].map(function (g) {
@@ -157,6 +173,16 @@
       });
     },
     ideas: ideas,
+    createIdea: function (idea) {
+      return districtList().then(function (list) {
+        return call('POST', '/api/ideas', ideaBody(idea, list));
+      });
+    },
+    resubmitIdea: function (ideaId, idea) {
+      return districtList().then(function (list) {
+        return call('PUT', '/api/ideas/' + ideaId + '/resubmit', ideaBody(idea, list));
+      });
+    },
     support: function (ideaId) {
       return call('POST', '/api/ideas/' + ideaId + '/support').then(function () {
         return ideas().then(function (items) {
@@ -195,6 +221,33 @@
     },
     auth: function () { return auth; },
     isAuthed: function () { return !!(auth.token && auth.user); },
-    logout: logout
+    isStaff: function () { return !!(auth.user && (auth.user.role === 'moderator' || auth.user.role === 'admin')); },
+    logout: logout,
+
+    // — модерация (moderation.html): ответы backend без преобразования —
+    districtNames: function () {
+      return districtList().then(function (list) {
+        var names = {};
+        list.forEach(function (d) { names[d.id] = d.name; });
+        return names;
+      });
+    },
+    allIdeas: function () { return call('GET', '/api/ideas'); },
+    activeSurveys: function () { return call('GET', '/api/surveys'); },
+    surveyResults: function (surveyId) { return call('GET', '/api/results?survey_id=' + surveyId); },
+    createSurvey: function (survey) { return call('POST', '/api/admin/surveys', survey); },
+    closeSurvey: function (surveyId) { return call('POST', '/api/admin/surveys/' + surveyId + '/close'); },
+    updateStatus: function (ideaId, update) { return call('PATCH', '/api/admin/ideas/' + ideaId + '/status', update); },
+    moderatorQueue: function () { return call('GET', '/api/admin/moderation/queue'); },
+    moderate: function (ideaId, decision, reason, topic) {
+      return call('POST', '/api/admin/ideas/' + ideaId + '/moderate', { decision: decision, reason: reason || null, topic: topic || null });
+    },
+    actions: function () { return call('GET', '/api/admin/actions'); },
+    users: function (query) {
+      var q = query || {};
+      return call('GET', '/api/admin/users?q=' + encodeURIComponent(q.q || '') + '&role=' + encodeURIComponent(q.role || '') +
+        '&limit=' + (q.limit || 20) + '&offset=' + (q.offset || 0));
+    },
+    setRole: function (userId, role) { return call('PATCH', '/api/admin/users/' + userId + '/role', { role: role }); }
   };
 })();

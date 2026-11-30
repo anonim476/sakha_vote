@@ -2,13 +2,16 @@
 (function () {
   var Views = window.Views = window.Views || {};
 
-  var STATUSES = ['all', 'moderation', 'support', 'voting'];
-  var BADGE = { moderation: 'b-gray', support: 'b-info', ready: 'b-gold', voting: 'b-gold' };
+  var STATUSES = ['all', 'moderation', 'support', 'voting', 'work', 'done'];
+  var BADGE = { moderation: 'b-gray', rejected: 'b-gray', support: 'b-info', ready: 'b-gold', voting: 'b-gold', work: 'b-work', done: 'b-ok' };
   var LABEL = {
     moderation: 'status.moderation',
     support: 'status.support',
     voting: 'status.voting',
-    ready: 'status.ready'
+    ready: 'status.ready',
+    rejected: 'status.rejected',
+    work: 'status.work',
+    done: 'status.done'
   };
 
   // options.embedded — лента внутри главной (заголовок h2); options.onLoad(список)
@@ -17,7 +20,7 @@
     // на главной — несколько свежих идей без фильтров и ссылка на весь список
     var limit = (options && options.limit) || 0;
     var title = embedded ? 'h2' : 'h1';
-    var state = { district: 'all', status: 'all', ideas: [], groups: [] };
+    var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [] };
 
     function tabsHtml() {
       return STATUSES.map(function (s) {
@@ -30,10 +33,15 @@
     view.innerHTML = '<section class="feed' + (limit ? ' sec' : '') + '"><div class="c">' +
         '<div class="feed-head">' +
           '<' + title + ' style="font-size:32px" ' + UI.i18n('ideas.title') + '></' + title + '>' +
-          (limit ? '<a class="btn s" href="#/ideas" id="feed-all" ' + UI.i18n('ideas.all') + '></a>' :
-          '<div class="fl"><label for="feed-district" ' + UI.i18n('filter.district') + '></label>' +
-            '<select class="sel" id="feed-district"></select></div>') +
+          '<div class="row">' + (limit ? '<a class="btn s" href="#/ideas" id="feed-all" ' + UI.i18n('ideas.all') + '></a>' : '') +
+            '<a class="btn p" href="#/submit" ' + UI.i18n('hero.propose') + '></a></div>' +
         '</div>' +
+        (limit ? '' : '<div class="feed-filters">' +
+          '<div class="fl"><label for="feed-district" ' + UI.i18n('filter.district') + '></label><select class="sel" id="feed-district"></select></div>' +
+          '<div class="fl"><label for="feed-topic" ' + UI.i18n('filter.topic') + '></label><select class="sel" id="feed-topic">' +
+            ['all'].concat(window.API.topics).map(function (t) {
+              return '<option value="' + t + '" ' + UI.i18n(t === 'all' ? 'filter.allTopics' : 'topic.' + t) + '></option>';
+            }).join('') + '</select></div></div>') +
         (limit ? '' : '<div class="tabs" role="group" ' + UI.i18nAria('filter.status') + '>' + tabsHtml() + '</div>') +
         '<div id="feed-state" class="hint" role="status" style="margin:16px 0" ' + UI.i18n('common.loading') + '></div>' +
         '<div class="grid3" id="feed-grid"></div>' +
@@ -75,13 +83,21 @@
           '<a class="btn p blk" href="#/vote/' + idea.surveyId + '" ' + UI.i18n('vote.cta') + '></a></div>';
       } else if (idea.status === 'ready') {
         foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.ready') + '></span></div>';
+      } else if (idea.status === 'rejected') {
+        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.rejected', { reason: idea.rejectReason || '' }) + '></span>' +
+          '<a class="btn s blk" href="#/resubmit/' + idea.id + '" ' + UI.i18n('idea.resubmit') + '></a></div>';
+      } else if (idea.status === 'work') {
+        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.inWork') + '></span></div>';
+      } else if (idea.status === 'done') {
+        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.done') + '></span></div>';
       } else if (idea.status === 'moderation') {
         foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.moderating') + '></span></div>';
       }
 
       return '<article class="card idea" data-card="' + idea.id + '">' +
-          '<div><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' +
-            UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span></div>' +
+          '<div class="badges"><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' +
+            UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span>' +
+            '<span class="topic-tag" ' + UI.i18n('topic.' + (idea.topic || 'other')) + '></span></div>' +
           '<h3 style="font-size:22px">' + UI.esc(idea.title) + '</h3>' +
           (idea.description ? '<p class="mut t-md clamp">' + UI.esc(idea.description) + '</p>' : '') +
           '<p class="mut t-sm">' + UI.esc(UI.districtName(idea.districtId)) + ' · ' + UI.esc(UI.formatDate(idea.date)) + '</p>' +
@@ -126,9 +142,9 @@
       stateEl.innerHTML = '<span ' + UI.i18n('common.loading') + '></span>';
       UI.apply(stateEl);
       grid.innerHTML = '';
-      window.API.ideas({ district: state.district, status: state.status }).then(function (list) {
+      window.API.ideas({ district: state.district, status: state.status, topic: state.topic }).then(function (list) {
         state.ideas = list || [];
-        if (options && options.onLoad && state.status === 'all' && state.district === 'all') options.onLoad(state.ideas);
+        if (options && options.onLoad && state.status === 'all' && state.district === 'all' && state.topic === 'all') options.onLoad(state.ideas);
         renderGrid();
       }).catch(function () {
         renderError();
@@ -189,6 +205,12 @@
 
     if (sel) sel.addEventListener('change', function () {
       state.district = sel.value;
+      load();
+    });
+
+    var topicSel = view.querySelector('#feed-topic');
+    if (topicSel) topicSel.addEventListener('change', function () {
+      state.topic = topicSel.value;
       load();
     });
 

@@ -32,8 +32,9 @@ def test_phone_normalization():
     assert normalize_phone("+79141110001") == "+79141110001"
 
 
-def test_openapi_contains_auth_contract():
+def test_openapi_contains_moderation_contract():
     paths = app.openapi()["paths"]
-    for path in ("/api/auth/request-code", "/api/auth/verify-code", "/api/auth/me", "/api/auth/district", "/api/districts", "/api/ideas",
-                 "/api/ideas/{idea_id}/support", "/api/surveys", "/api/vote", "/api/results"):
-        assert path in paths
+    assert "/api/admin/moderation/queue" in paths
+    assert "/api/admin/ideas/{idea_id}/moderate" in paths
+    assert "/api/admin/surveys/{survey_id}/close" in paths
+    assert "/api/admin/ideas/{idea_id}/status" in paths

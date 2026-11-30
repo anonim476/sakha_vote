@@ -7,7 +7,12 @@
     { re: /^\/login$/, name: 'login' },
     { re: /^\/votes$/, name: 'votes' },
     { re: /^\/vote\/([^/]+)$/, name: 'vote', args: ['id'] },
-    { re: /^\/profile$/, name: 'login' }
+    { re: /^\/results$/, name: 'results' },
+    { re: /^\/news$/, name: 'news' },
+    { re: /^\/submit$/, name: 'submit' },
+    { re: /^\/resubmit\/(\d+)$/, name: 'submit', args: ['id'] },
+    { re: /^\/profile$/, name: 'login' },
+    { re: /^\/before-after$/, name: 'beforeAfter' }
   ];
 
   var view = document.getElementById('view');
@@ -37,7 +42,8 @@
   });
 
   // заголовок вкладки повторяет название раздела
-  var TITLES = { ideas: 'nav.ideas', login: 'top.guest', votes: 'nav.votes', vote: 'nav.votes' };
+  var TITLES = { ideas: 'nav.ideas', login: 'top.guest', votes: 'nav.votes', vote: 'nav.votes', results: 'nav.results',
+    news: 'nav.news', submit: 'submit.title', beforeAfter: 'nav.beforeAfter' };
   var currentTitle = null;
   function updateTitle() {
     var site = UI.t('brand.title') + ' — Якутск';

@@ -160,6 +160,8 @@
 
   // Шапка: «Вход на платформу» превращается в номер вошедшего пользователя.
   UI.syncHeader = function () {
+    var staff = document.getElementById('moderation-link');
+    if (staff) staff.hidden = !(window.API && window.API.isStaff());
     var a = document.getElementById('auth-link');
     if (!a) return;
     var user = window.API && window.API.auth().user;

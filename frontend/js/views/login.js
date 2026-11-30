@@ -57,7 +57,26 @@
               (state.error === 'phone' ? '' : ' hidden') + '></p>' +
           '</div>' +
           '<button class="btn p main blk" type="submit" ' + UI.i18n('login.getCode') + '></button>' +
+          '<p class="or" ' + UI.i18n('login.or') + '></p>' +
+          '<button class="btn s main blk" type="button" id="lg-esia" ' + UI.i18n('esia.button') + '></button>' +
           '<div class="note" style="margin-top:24px"><span class="t-sm" ' + UI.i18n('login.privacy') + '></span></div>' +
+        '</form>';
+    }
+
+    // Имитация входа через Госуслуги: ТЗ разрешает заглушку. Номер из «учётной записи»
+    // проходит ту же проверку кода на backend, что и обычный вход.
+    function esiaHtml() {
+      return '<form class="card" novalidate>' +
+          '<h1 style="font-size:30px" ' + UI.i18n('esia.title') + '></h1>' +
+          '<div class="alert" style="margin:16px 0 0;font-weight:500" role="note"><span ' + UI.i18n('esia.stub') + '></span></div>' +
+          '<div class="fld">' +
+            '<label for="lg-esia-phone" ' + UI.i18n('esia.phone') + '></label>' +
+            '<input class="inp" id="lg-esia-phone" type="tel" inputmode="tel" autocomplete="tel" ' +
+              'value="' + UI.esc(UI.maskPhone(state.phone)) + '" aria-describedby="lg-esia-err">' +
+            '<p class="error-text" id="lg-esia-err" role="alert" ' + UI.i18n('login.phoneError') + (state.error === 'esia' ? '' : ' hidden') + '></p>' +
+          '</div>' +
+          '<button class="btn p main blk" type="submit" ' + UI.i18n('esia.confirm') + '></button>' +
+          '<button class="btn blk" type="button" id="lg-esia-back" style="margin-top:12px" ' + UI.i18n('common.back') + '></button>' +
         '</form>';
     }
 
@@ -135,7 +154,7 @@
       // шаг выбора округа идёт уже после входа
       var authed = window.API.isAuthed() && state.step !== 'district';
       var inner = authed ? authedHtml() : stepsHtml() +
-        (state.step === 'phone' ? phoneHtml() : state.step === 'code' ? codeHtml() : districtHtml());
+        (state.step === 'phone' ? phoneHtml() : state.step === 'esia' ? esiaHtml() : state.step === 'code' ? codeHtml() : districtHtml());
 
       view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap">' +
           (authed || state.step !== 'phone' || !ctx.params.get('next') ? '' :
@@ -212,7 +231,35 @@
             inp.focus();
           });
         });
+        var esia = view.querySelector('#lg-esia');
+        if (esia) esia.addEventListener('click', function () { state.step = 'esia'; state.error = ''; paint(); });
         if (inp) inp.focus();
+        return;
+      }
+
+      if (state.step === 'esia') {
+        var eInp = view.querySelector('#lg-esia-phone');
+        var eErr = view.querySelector('#lg-esia-err');
+        var eBtn = form.querySelector('button[type=submit]');
+        eInp.addEventListener('input', function () { eInp.value = UI.maskPhone(eInp.value); eErr.hidden = true; });
+        view.querySelector('#lg-esia-back').addEventListener('click', function () { state.step = 'phone'; state.error = ''; paint(); });
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var e164 = UI.normalizePhone(eInp.value);
+          if (!e164) { eErr.hidden = false; eInp.setAttribute('aria-invalid', 'true'); eInp.focus(); return; }
+          eBtn.disabled = true;
+          state.phone = e164;
+          window.API.requestCode(e164).then(function (res) {
+            // демо-стенд возвращает код сам; у модераторов со служебным кодом его нужно ввести
+            if (!res.dev_code) { state.step = 'code'; state.digits = ['', '', '', '']; paint(); focusOtp(0); return null; }
+            return window.API.verifyCode(e164, res.dev_code).then(afterVerify);
+          }).catch(function () {
+            eBtn.disabled = false;
+            state.error = 'esia';
+            paint();
+          });
+        });
+        eInp.focus();
         return;
       }
 

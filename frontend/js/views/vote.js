@@ -112,10 +112,8 @@
             return;
           }
           if (err.status === 403) {
-            window.API.survey(survey.id).then(function (fresh) {
-              if (fresh.active) fresh.canVote = false;
-              render(fresh);
-            }).catch(fail);
+            survey.canVote = false;
+            render(survey);
             return;
           }
           if (err.status === 409) {
@@ -206,6 +204,37 @@
             : '<p class="hint" style="margin-top:24px" ' + UI.i18n('votes.empty') + '></p>') +
         '</div></section>';
       UI.apply(view);
+    }).catch(function () {
+      view.innerHTML = errorHtml(UI.t('common.error'));
+      UI.apply(view);
+    });
+  };
+
+  // «Результаты»: итоги всех голосований, идущие — первыми
+  Views.results = function (view) {
+    view.innerHTML = loadingHtml();
+    UI.apply(view);
+    window.API.surveys().then(function (list) {
+      var items = (list || []).slice().sort(function (a, b) { return (b.active ? 1 : 0) - (a.active ? 1 : 0); });
+      return Promise.all(items.map(function (s) {
+        return window.API.results(s.id).then(function (res) { return { s: s, res: res }; });
+      })).then(function (all) {
+        view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap-wide">' +
+            '<h1 style="font-size:32px" ' + UI.i18n('nav.results') + '></h1>' +
+            '<p class="mut" style="margin-top:8px" ' + UI.i18n('results.lead') + '></p>' +
+            (all.length ? '' : '<p class="hint" style="margin-top:24px" ' + UI.i18n('votes.empty') + '></p>') +
+            all.map(function (x) {
+              return '<article class="card" style="margin-top:24px">' +
+                  '<span class="badge ' + (x.s.active ? 'b-gold' : 'b-gray') + '" ' + UI.i18n(x.s.active ? 'vote.badge' : 'poll.closed') + '></span>' +
+                  '<h2 style="font-size:24px;margin:12px 0 4px">' + UI.esc(x.s.question) + '</h2>' +
+                  '<p class="mut t-sm" style="margin-bottom:20px">' + untilText(x.s) + '</p>' +
+                  resultsHtml(x.res, '', 'h3') +
+                  (x.s.active && !x.s.votedOptionId ? '<a class="btn p blk" style="margin-top:16px" href="#/vote/' + x.s.id + '" ' + UI.i18n('vote.cta') + '></a>' : '') +
+                '</article>';
+            }).join('') +
+          '</div></section>';
+        UI.apply(view);
+      });
     }).catch(function () {
       view.innerHTML = errorHtml(UI.t('common.error'));
       UI.apply(view);

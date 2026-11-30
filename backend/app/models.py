@@ -52,6 +52,18 @@ class SurveyStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class Topic(StrEnum):
+    """Тема идеи: по ней жители фильтруют ленту, а модератор распределяет работу."""
+
+    ROADS = "roads"
+    LIGHT = "light"
+    YARD = "yard"
+    TRANSPORT = "transport"
+    CLEAN = "clean"
+    ACCESS = "access"
+    OTHER = "other"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -81,6 +93,7 @@ class Initiative(Base):
     description: Mapped[str] = mapped_column(Text)
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"), index=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    topic: Mapped[str] = mapped_column(String(20), default=Topic.OTHER.value, server_default=Topic.OTHER.value, index=True)
     status: Mapped[str] = mapped_column(String(32), default=InitiativeStatus.MODERATION.value, index=True)
     reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     moderator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -139,4 +152,16 @@ class Vote(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     survey_id: Mapped[int] = mapped_column(ForeignKey("surveys.id"), index=True)
     option_id: Mapped[int] = mapped_column(ForeignKey("survey_options.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class ModerationAction(Base):
+    __tablename__ = "moderation_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    moderator_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    entity_type: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(String(50))
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

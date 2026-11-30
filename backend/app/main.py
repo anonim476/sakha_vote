@@ -4,15 +4,17 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from .config import get_settings
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, engine, upgrade_schema
+from .demo import seed_demo
 from .models import District
-from .routers import auth, districts, ideas, surveys
-from .seed import seed_demo
+from .routers import admin, auth, districts, ideas, surveys
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
+FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 
 
 def district_labels() -> list[str]:
@@ -31,6 +33,7 @@ def seed_districts() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    upgrade_schema()
     seed_districts()
     settings = get_settings()
     if settings.debug and settings.demo_data:
@@ -45,8 +48,14 @@ app.include_router(auth.router)
 app.include_router(districts.router)
 app.include_router(ideas.router)
 app.include_router(surveys.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "sakha-vote-backend"}
+
+
+# Подключается последним, чтобы не перекрывать /api, /docs и /health.
+if FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

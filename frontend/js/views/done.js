@@ -1,0 +1,37 @@
+// «Было — Стало»: реализованные идеи с фото и комментарием результата.
+(function () {
+  var Views = window.Views = window.Views || {};
+
+  function photo(url, key) {
+    return url && /^https?:\/\//i.test(url)
+      ? '<img src="' + UI.esc(url) + '" alt="" style="width:100%;border-radius:12px">'
+      : '<p class="mut no-photo" ' + UI.i18n(key) + '></p>';
+  }
+
+  Views.beforeAfter = function (view) {
+    function page(body) {
+      view.innerHTML = '<section style="padding:40px 0 64px"><div class="c">' +
+          '<h1 style="font-size:32px;margin-bottom:24px" ' + UI.i18n('nav.beforeAfter') + '></h1>' + body +
+        '</div></section>';
+      UI.apply(view);
+    }
+    page('<p class="hint" role="status" ' + UI.i18n('common.loading') + '></p>');
+
+    window.API.ideas({ status: 'done' }).then(function (list) {
+      if (!list.length) { page('<p class="hint" ' + UI.i18n('ba.empty') + '></p>'); return; }
+      page('<div style="display:grid;gap:24px">' + list.map(function (idea) {
+        return '<article class="card" style="display:grid;gap:12px">' +
+            '<h2 style="font-size:22px">' + UI.esc(idea.title) + '</h2>' +
+            '<p class="mut t-sm" ' + UI.i18n('dist.' + idea.districtId) + '></p>' +
+            '<div class="ba">' +
+              '<div><p class="fw" ' + UI.i18n('ba.before') + '></p><p class="mut t-md">' + UI.esc(idea.description) + '</p></div>' +
+              '<div><p class="fw" ' + UI.i18n('ba.after') + '></p>' + photo(idea.resultPhoto, 'ba.noPhoto') +
+                (idea.resultComment ? '<p class="mut t-md">' + UI.esc(idea.resultComment) + '</p>' : '') + '</div>' +
+            '</div>' +
+          '</article>';
+      }).join('') + '</div>');
+    }).catch(function () {
+      page('<div class="alert err" role="alert"><span ' + UI.i18n('common.error') + '></span></div>');
+    });
+  };
+})();

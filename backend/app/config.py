@@ -8,13 +8,13 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
+    support_threshold: int = 3
     debug: bool = True
     admin_phones: str = ""
     demo_code: str = "1234"
     # Если задан, модераторы и администраторы входят только по этому коду.
     staff_code: str = ""
-    support_threshold: int = 3
-    # Тестовые данные (seed) в пустой базе (только при DEBUG=true).
+    # Демо-инициативы и опрос в пустой базе (только при DEBUG=true).
     demo_data: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")

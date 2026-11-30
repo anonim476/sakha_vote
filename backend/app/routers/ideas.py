@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
-from ..models import District, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, User
+from ..models import District, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, Topic, User
 from ..schemas import InitiativeCreate, InitiativeOut, SupportOut
 
 router = APIRouter(prefix="/api/ideas", tags=["ideas"])
@@ -22,8 +22,8 @@ PUBLIC_STATUSES = (
 
 
 @router.get("", response_model=list[InitiativeOut])
-def list_ideas(status: str | None = None, district_id: int | None = None, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
-    # Идею на модерации видит только её автор. Эндпоинты модератора — следующий этап (B.9).
+def list_ideas(status: str | None = None, district_id: int | None = None, topic: Topic | None = None, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    # На модерации и отклонённые видит только автор; модераторы работают через /api/admin.
     visible = Initiative.status.in_(PUBLIC_STATUSES)
     if user:
         visible = or_(visible, Initiative.author_id == user.id)
@@ -32,6 +32,8 @@ def list_ideas(status: str | None = None, district_id: int | None = None, user: 
         query = query.where(Initiative.status == status)
     if district_id:
         query = query.where(Initiative.district_id == district_id)
+    if topic:
+        query = query.where(Initiative.topic == topic.value)
     ideas = list(db.scalars(query))
     counts = dict(db.execute(select(Support.idea_id, func.count(Support.id)).group_by(Support.idea_id)).all())
     mine = set(db.scalars(select(Support.idea_id).where(Support.user_id == user.id))) if user else set()
@@ -56,8 +58,31 @@ def create_idea(payload: InitiativeCreate, user: User = Depends(get_current_user
         raise HTTPException(status_code=403, detail="Initiative district must match your profile district")
     if not db.get(District, payload.district_id):
         raise HTTPException(status_code=404, detail="District not found")
-    idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, photo_url=payload.photo_url)
+    idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, photo_url=payload.photo_url, topic=payload.topic.value)
     db.add(idea)
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+@router.put("/{idea_id}/resubmit", response_model=InitiativeOut)
+def resubmit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if idea.author_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the author can resubmit an initiative")
+    if idea.status != InitiativeStatus.REJECTED.value:
+        raise HTTPException(status_code=409, detail="Only rejected initiatives can be resubmitted")
+    if user.district_id != payload.district_id:
+        raise HTTPException(status_code=403, detail="Initiative district must match your profile district")
+    idea.title = payload.title
+    idea.description = payload.description
+    idea.photo_url = payload.photo_url
+    idea.topic = payload.topic.value
+    idea.district_id = payload.district_id
+    idea.status = InitiativeStatus.MODERATION.value
+    idea.reject_reason = None
     db.commit()
     db.refresh(idea)
     return idea

@@ -6,9 +6,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
+from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .models import District
-from .routers import admin, auth, ideas, surveys
+from .routers import auth, districts, ideas
+from .seed import seed_demo
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -30,15 +32,18 @@ def seed_districts() -> None:
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     seed_districts()
+    settings = get_settings()
+    if settings.debug and settings.demo_data:
+        with SessionLocal() as db:
+            seed_demo(db)
     yield
 
 
 app = FastAPI(title="Голос горожанина API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth.router)
+app.include_router(districts.router)
 app.include_router(ideas.router)
-app.include_router(surveys.router)
-app.include_router(admin.router)
 
 
 @app.get("/health")

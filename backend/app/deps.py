@@ -20,6 +20,14 @@ def get_current_user(authorization: str | None = Header(default=None), db: Sessi
     return user
 
 
+def get_optional_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> User | None:
+    """Для публичных списков: без токена или с просроченным токеном пользователь анонимен."""
+    try:
+        return get_current_user(authorization, db)
+    except HTTPException:
+        return None
+
+
 def require_moderator(user: User = Depends(get_current_user)) -> User:
     if user.role not in {UserRole.MODERATOR.value, UserRole.ADMIN.value}:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Moderator role is required")

@@ -8,13 +8,20 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
-    support_threshold: int = 3
     debug: bool = True
     admin_phones: str = ""
+    demo_code: str = "1234"
+    # Если задан, модераторы и администраторы входят только по этому коду.
+    staff_code: str = ""
+    # Тестовые данные (seed) в пустой базе (только при DEBUG=true).
+    demo_data: bool = True
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    if not settings.debug and settings.jwt_secret == "change-me-in-production":
+        raise RuntimeError("Set JWT_SECRET before running with DEBUG=false")
+    return settings

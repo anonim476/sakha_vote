@@ -1,10 +1,11 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
+from .config import get_settings
 from .database import Base
 
 
@@ -55,13 +56,17 @@ class SurveyStatus(StrEnum):
 class Topic(StrEnum):
     """Тема идеи: по ней жители фильтруют ленту, а модератор распределяет работу."""
 
-    ROADS = "roads"
-    LIGHT = "light"
-    YARD = "yard"
-    TRANSPORT = "transport"
-    CLEAN = "clean"
-    ACCESS = "access"
+    URBAN = "urban"  # благоустройство и городская среда
+    ROADS = "roads_utilities"  # дороги, транспорт и ЖКХ
+    EDUCATION = "education"  # образование, наука и ИТ
+    CULTURE = "culture"  # культура, родные языки и туризм
+    SPORT = "sport_social"  # спорт, здоровье и соцподдержка
+    ECONOMY = "economy"  # экономика, безопасность и сельское хозяйство
     OTHER = "other"
+
+
+# темы до 01.12 → новые
+OLD_TOPICS = {"roads": "roads_utilities", "light": "urban", "yard": "urban", "transport": "roads_utilities", "clean": "roads_utilities", "access": "sport_social"}
 
 
 class User(Base):
@@ -70,10 +75,22 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     phone: Mapped[str] = mapped_column(String(20), unique=True, index=True)
     district_id: Mapped[int | None] = mapped_column(ForeignKey("districts.id"), nullable=True)
+    district_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    adult_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
     role: Mapped[str] = mapped_column(String(20), default=UserRole.USER.value)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     district: Mapped["District | None"] = relationship(back_populates="users")
+
+    @property
+    def district_locked_until(self) -> datetime | None:
+        """До какого момента нельзя менять округ; None — можно менять."""
+        days = get_settings().district_lock_days
+        if days <= 0 or self.role != UserRole.USER.value or not self.district_changed_at:
+            return None
+        until = self.district_changed_at + timedelta(days=days)
+        return until if until > utcnow() else None
 
 
 class District(Base):
@@ -95,6 +112,7 @@ class Initiative(Base):
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     topic: Mapped[str] = mapped_column(String(20), default=Topic.OTHER.value, server_default=Topic.OTHER.value, index=True)
     status: Mapped[str] = mapped_column(String(32), default=InitiativeStatus.MODERATION.value, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     moderator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     moderated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -106,6 +124,15 @@ class Initiative(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
     author: Mapped[User] = relationship(foreign_keys=[author_id])
     district: Mapped[District] = relationship()
+
+    @property
+    def editable_until(self) -> datetime | None:
+        """До какого момента автор может править идею; None — окно закрыто или его нет."""
+        minutes = get_settings().edit_window_minutes
+        if minutes <= 0 or self.status != InitiativeStatus.MODERATION.value or self.sent_at is not None or not self.created_at:
+            return None
+        until = self.created_at + timedelta(minutes=minutes)
+        return until if until > utcnow() else None
 
 
 class Support(Base):
@@ -164,4 +191,30 @@ class ModerationAction(Base):
     entity_id: Mapped[int] = mapped_column(Integer)
     action: Mapped[str] = mapped_column(String(50))
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    survey_id: Mapped[int] = mapped_column(ForeignKey("surveys.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    text: Mapped[str] = mapped_column(String(500))
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    survey: Mapped[Survey] = relationship()
+    user: Mapped[User] = relationship()
+
+
+class CommentReport(Base):
+    """Жалоба жителя на комментарий: одна от человека на комментарий."""
+
+    __tablename__ = "comment_reports"
+    __table_args__ = (UniqueConstraint("comment_id", "user_id", name="uq_report_comment_user"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    comment_id: Mapped[int] = mapped_column(ForeignKey("comments.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    reason: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

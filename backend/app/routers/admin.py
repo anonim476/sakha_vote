@@ -1,14 +1,15 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..database import get_db
 from ..deps import require_moderator
-from ..models import District, Initiative, InitiativeStatus, ModerationAction, Survey, SurveyOption, SurveyStatus, User, UserRole, Vote
-from ..schemas import ActionOut, CloseSurveyOut, InitiativeOut, ModerateIn, RoleUpdateIn, StatusUpdateIn, SurveyCreate, SurveyOut, UserOut, UserPage
+from ..models import District, Initiative, InitiativeStatus, ModerationAction, Comment, CommentReport, Survey, SurveyOption, SurveyStatus, User, UserRole, Vote
+from ..schemas import ActionOut, AdminCommentOut, CommentHideIn, CloseSurveyOut, InitiativeOut, ModerateIn, RoleUpdateIn, StatusUpdateIn, SurveyCreate, SurveyOut, UserOut, UserPage
 
 router = APIRouter(prefix="/api/admin", tags=["moderation"])
 
@@ -59,11 +60,13 @@ def list_actions(limit: int = Query(default=30, ge=1, le=100), _: User = Depends
     ).all()
     result = []
     for entry, phone in rows:
-        target = db.get(Survey if entry.entity_type == "survey" else Initiative, entry.entity_id)
+        model = {"survey": Survey, "comment": Comment}.get(entry.entity_type, Initiative)
+        target = db.get(model, entry.entity_id)
+        title = (target.text[:80] if model is Comment else target.title) if target else ""
         # у закрытия опроса в comment лежит служебная пометка о победившем варианте
-        comment = None if entry.entity_type == "survey" else entry.comment
+        comment = None if entry.entity_type in ("survey", "comment") else entry.comment
         result.append(ActionOut(
-            id=entry.id, action=entry.action, entity_type=entry.entity_type, title=target.title if target else "",
+            id=entry.id, action=entry.action, entity_type=entry.entity_type, title=title,
             comment=comment, moderator_phone=phone, created_at=entry.created_at,
         ))
     return result
@@ -71,7 +74,53 @@ def list_actions(limit: int = Query(default=30, ge=1, le=100), _: User = Depends
 
 @router.get("/moderation/queue", response_model=list[InitiativeOut])
 def moderation_queue(_: User = Depends(require_moderator), db: Session = Depends(get_db)):
-    return list(db.scalars(select(Initiative).where(Initiative.status == InitiativeStatus.MODERATION.value).order_by(Initiative.created_at)))
+    # идея попадает к модератору после окна правки или когда автор отправил её сам
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=get_settings().edit_window_minutes)
+    query = select(Initiative).where(
+        Initiative.status == InitiativeStatus.MODERATION.value,
+        or_(Initiative.sent_at.is_not(None), Initiative.created_at <= cutoff),
+    ).order_by(Initiative.created_at)
+    return list(db.scalars(query))
+
+
+def comment_out(comment: Comment, db: Session) -> AdminCommentOut:
+    reasons = dict(db.execute(select(CommentReport.reason, func.count(CommentReport.id)).where(CommentReport.comment_id == comment.id).group_by(CommentReport.reason)).all())
+    return AdminCommentOut(id=comment.id, text=comment.text, created_at=comment.created_at, survey_id=comment.survey_id,
+                           survey_title=comment.survey.title, author_phone=comment.user.phone, author_name=comment.user.display_name,
+                           hidden=comment.hidden, reports=sum(reasons.values()), reasons=reasons)
+
+
+@router.get("/comments", response_model=list[AdminCommentOut])
+def list_comments(limit: int = Query(default=50, ge=1, le=200), _: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Сначала видимые комментарии с жалобами, затем остальные, свежие первыми."""
+    reported = set(db.scalars(select(CommentReport.comment_id)))
+    flagged = [c for c in db.scalars(select(Comment).where(Comment.id.in_(reported), Comment.hidden.is_(False)).order_by(Comment.id.desc()))]
+    rest = [c for c in db.scalars(select(Comment).order_by(Comment.id.desc()).limit(limit)) if c not in flagged]
+    return [comment_out(c, db) for c in (flagged + rest)[: max(limit, len(flagged))]]
+
+
+@router.post("/comments/{comment_id}/dismiss", response_model=AdminCommentOut)
+def dismiss_reports(comment_id: int, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Жалобы признаны необоснованными: они удаляются, комментарий остаётся."""
+    comment = db.get(Comment, comment_id)
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    for report in db.scalars(select(CommentReport).where(CommentReport.comment_id == comment.id)):
+        db.delete(report)
+    log_action(db, moderator, "comment", comment.id, "dismiss_reports")
+    db.commit()
+    return comment_out(comment, db)
+
+
+@router.patch("/comments/{comment_id}", response_model=AdminCommentOut)
+def hide_comment(comment_id: int, payload: CommentHideIn, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    comment = db.get(Comment, comment_id)
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    comment.hidden = payload.hidden
+    log_action(db, moderator, "comment", comment.id, "hide_comment" if payload.hidden else "restore_comment")
+    db.commit()
+    return comment_out(comment, db)
 
 
 @router.post("/ideas/{idea_id}/moderate", response_model=InitiativeOut)
@@ -81,6 +130,8 @@ def moderate_idea(idea_id: int, payload: ModerateIn, moderator: User = Depends(r
         raise HTTPException(status_code=404, detail="Initiative not found")
     if idea.status != InitiativeStatus.MODERATION.value:
         raise HTTPException(status_code=409, detail="Only initiatives in moderation can be decided")
+    if idea.editable_until:
+        raise HTTPException(status_code=409, detail="The author can still edit this initiative")
     if payload.decision == "reject" and not payload.reason:
         raise HTTPException(status_code=422, detail="Rejection reason is required")
     idea.moderator_id = moderator.id

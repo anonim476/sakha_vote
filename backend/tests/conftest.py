@@ -12,6 +12,8 @@ os.environ.update(
     STAFF_CODE="",
     DEMO_DATA="false",
     SUPPORT_THRESHOLD="2",
+    EDIT_WINDOW_MINUTES="0",
+    UPLOAD_DIR=str(_db.parent / "uploads"),
 )
 
 import pytest
@@ -19,13 +21,14 @@ from fastapi.testclient import TestClient
 
 from app.database import Base, engine
 from app.main import app
-from app.routers.auth import _codes
+from app.routers.auth import _codes, _failures
 
 
 @pytest.fixture
 def client():
     Base.metadata.drop_all(bind=engine)
     _codes.clear()
+    _failures.clear()
     with TestClient(app) as test_client:
         yield test_client
 
@@ -34,7 +37,7 @@ def client():
 def login(client):
     def _login(phone, district_id=None, code="1234"):
         assert client.post("/api/auth/request-code", json={"phone": phone}).status_code == 200
-        response = client.post("/api/auth/verify-code", json={"phone": phone, "code": code, "district_id": district_id})
+        response = client.post("/api/auth/verify-code", json={"phone": phone, "code": code, "district_id": district_id, "adult": True})
         assert response.status_code == 200, response.text
         return {"Authorization": "Bearer " + response.json()["access_token"]}
 

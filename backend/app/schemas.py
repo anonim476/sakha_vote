@@ -17,6 +17,13 @@ class VerifyCodeIn(BaseModel):
     phone: str
     code: str = Field(min_length=4, max_length=6)
     district_id: int | None = None
+    # подтверждение «мне исполнилось 18 лет» при первой регистрации
+    adult: bool = False
+
+
+class ProfileIn(BaseModel):
+    # имя, которое видят другие жители под комментариями; пустое — показывается скрытый номер
+    display_name: str | None = Field(default=None, max_length=40)
 
 
 class DistrictIn(BaseModel):
@@ -28,6 +35,8 @@ class UserOut(ORMModel):
     phone: str
     district_id: int | None
     role: str
+    district_locked_until: datetime | None = None
+    display_name: str | None = None
 
 class UserPage(BaseModel):
     items: list[UserOut]
@@ -46,9 +55,9 @@ class TokenOut(BaseModel):
 
 class InitiativeCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
-    description: str = Field(min_length=10)
+    description: str = Field(min_length=10, max_length=2000)
     district_id: int
-    photo_url: str | None = None
+    photo_url: str | None = Field(default=None, max_length=500, pattern="^(https?://|/uploads/)[^\\s\"<>]*$")
     topic: Topic = Topic.OTHER
 
 
@@ -68,10 +77,46 @@ class InitiativeOut(ORMModel):
     result_comment: str | None
     created_at: datetime
     updated_at: datetime
+    editable_until: datetime | None = None
     support_count: int = 0
     support_threshold: int = 0
     supported: bool = False
     survey_id: int | None = None
+
+
+class CommentIn(BaseModel):
+    text: str = Field(min_length=3, max_length=500)
+
+
+class CommentOut(BaseModel):
+    id: int
+    text: str
+    created_at: datetime
+    district_id: int | None
+    author: str
+    mine: bool = False
+    reported: bool = False
+
+
+class ReportIn(BaseModel):
+    reason: str = Field(pattern="^(insult|spam|personal|other)$")
+
+
+class AdminCommentOut(BaseModel):
+    id: int
+    text: str
+    created_at: datetime
+    survey_id: int
+    survey_title: str
+    author_phone: str
+    author_name: str | None = None
+    hidden: bool
+    reports: int = 0
+    reasons: dict[str, int] = {}
+
+
+class CommentHideIn(BaseModel):
+    hidden: bool
 
 
 class DistrictOut(BaseModel):
@@ -165,7 +210,7 @@ class StatusUpdateIn(BaseModel):
     status: str = Field(pattern="^(in_progress|completed)$")
     assignee: str | None = None
     deadline: datetime | None = None
-    result_photo_url: str | None = Field(default=None, max_length=500, pattern="^https?://")
+    result_photo_url: str | None = Field(default=None, max_length=500, pattern="^(https?://|/uploads/)[^\\s\"<>]*$")
     result_comment: str | None = None
 
 

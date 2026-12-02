@@ -11,6 +11,7 @@
     { re: /^\/news$/, name: 'news' },
     { re: /^\/submit$/, name: 'submit' },
     { re: /^\/resubmit\/(\d+)$/, name: 'submit', args: ['id'] },
+    { re: /^\/edit\/(\d+)$/, name: 'submit', args: ['id'] },
     { re: /^\/profile$/, name: 'login' },
     { re: /^\/before-after$/, name: 'beforeAfter' }
   ];

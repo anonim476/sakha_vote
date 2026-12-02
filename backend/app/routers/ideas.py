@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
-from ..models import District, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, Topic, User
+from ..models import District, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, Topic, User, utcnow
 from ..schemas import InitiativeCreate, InitiativeOut, SupportOut
 
 router = APIRouter(prefix="/api/ideas", tags=["ideas"])
@@ -54,8 +54,6 @@ def list_ideas(status: str | None = None, district_id: int | None = None, topic:
 def create_idea(payload: InitiativeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not user.district_id:
         raise HTTPException(status_code=400, detail="Choose your district before submitting an initiative")
-    if user.district_id != payload.district_id:
-        raise HTTPException(status_code=403, detail="Initiative district must match your profile district")
     if not db.get(District, payload.district_id):
         raise HTTPException(status_code=404, detail="District not found")
     idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, photo_url=payload.photo_url, topic=payload.topic.value)
@@ -74,8 +72,8 @@ def resubmit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(
         raise HTTPException(status_code=403, detail="Only the author can resubmit an initiative")
     if idea.status != InitiativeStatus.REJECTED.value:
         raise HTTPException(status_code=409, detail="Only rejected initiatives can be resubmitted")
-    if user.district_id != payload.district_id:
-        raise HTTPException(status_code=403, detail="Initiative district must match your profile district")
+    if not db.get(District, payload.district_id):
+        raise HTTPException(status_code=404, detail="District not found")
     idea.title = payload.title
     idea.description = payload.description
     idea.photo_url = payload.photo_url
@@ -83,6 +81,46 @@ def resubmit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(
     idea.district_id = payload.district_id
     idea.status = InitiativeStatus.MODERATION.value
     idea.reject_reason = None
+    idea.sent_at = utcnow()  # исправленную идею модератор видит сразу
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+def own_idea(db: Session, idea_id: int, user: User) -> Initiative:
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if idea.author_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the author can change an initiative")
+    return idea
+
+
+@router.put("/{idea_id}/edit", response_model=InitiativeOut)
+def edit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Автор правит идею, пока её не увидел модератор (окно EDIT_WINDOW_MINUTES)."""
+    idea = own_idea(db, idea_id, user)
+    if not idea.editable_until:
+        raise HTTPException(status_code=409, detail="The edit window has closed")
+    if not db.get(District, payload.district_id):
+        raise HTTPException(status_code=404, detail="District not found")
+    idea.title = payload.title
+    idea.description = payload.description
+    idea.photo_url = payload.photo_url
+    idea.topic = payload.topic.value
+    idea.district_id = payload.district_id
+    db.commit()
+    db.refresh(idea)
+    return idea
+
+
+@router.post("/{idea_id}/send", response_model=InitiativeOut)
+def send_idea(idea_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Автор отправляет идею модератору, не дожидаясь конца окна правки."""
+    idea = own_idea(db, idea_id, user)
+    if idea.status != InitiativeStatus.MODERATION.value or idea.sent_at is not None:
+        raise HTTPException(status_code=409, detail="The initiative is already with the moderator")
+    idea.sent_at = utcnow()
     db.commit()
     db.refresh(idea)
     return idea

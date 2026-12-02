@@ -10,6 +10,7 @@
       step: 'phone',
       phone: '',
       digits: ['', '', '', ''],
+      adult: window.API.adultConfirmed(),
       districtId: null,
       groups: [],
       count: 0,
@@ -44,6 +45,11 @@
         '<p class="hint" style="margin-bottom:16px" ' + UI.i18n('login.step', { n: n }) + '></p>';
     }
 
+    function adultHtml(id) {
+      return '<label class="opt sm consent"><input type="checkbox" id="' + id + '"' + (state.adult ? ' checked' : '') + '><span ' + UI.i18n('login.adult') + '></span></label>' +
+        '<p class="error-text" id="' + id + '-err" role="alert" ' + UI.i18n('login.badAdult') + ' hidden></p>';
+    }
+
     function phoneHtml() {
       return '<form class="card" novalidate>' +
           '<h1 style="font-size:30px" ' + UI.i18n('login.title') + '></h1>' +
@@ -56,6 +62,7 @@
             '<p class="error-text" id="lg-phone-err" role="alert" ' + UI.i18n('login.phoneError') +
               (state.error === 'phone' ? '' : ' hidden') + '></p>' +
           '</div>' +
+          adultHtml('lg-adult') +
           '<button class="btn p main blk" type="submit" ' + UI.i18n('login.getCode') + '></button>' +
           '<p class="or" ' + UI.i18n('login.or') + '></p>' +
           '<button class="btn s main blk" type="button" id="lg-esia" ' + UI.i18n('esia.button') + '></button>' +
@@ -65,19 +72,41 @@
 
     // Имитация входа через Госуслуги: ТЗ разрешает заглушку. Номер из «учётной записи»
     // проходит ту же проверку кода на backend, что и обычный вход.
+    // Шаблон-симуляция Госуслуг: без логотипа и без паролей, только выбор тестовой записи и разрешение доступа.
+    var ACCOUNTS = [
+      { name: 'Иван Тестов', phone: '+79141110001', ini: 'ИТ' },
+      { name: 'Мария Образцова', phone: '+79141110002', ini: 'МО' },
+      { name: 'Айаал Демонстров', phone: '+79141110003', ini: 'АД' }
+    ];
+
     function esiaHtml() {
-      return '<form class="card" novalidate>' +
-          '<h1 style="font-size:30px" ' + UI.i18n('esia.title') + '></h1>' +
-          '<div class="alert" style="margin:16px 0 0;font-weight:500" role="note"><span ' + UI.i18n('esia.stub') + '></span></div>' +
-          '<div class="fld">' +
-            '<label for="lg-esia-phone" ' + UI.i18n('esia.phone') + '></label>' +
-            '<input class="inp" id="lg-esia-phone" type="tel" inputmode="tel" autocomplete="tel" ' +
-              'value="' + UI.esc(UI.maskPhone(state.phone)) + '" aria-describedby="lg-esia-err">' +
-            '<p class="error-text" id="lg-esia-err" role="alert" ' + UI.i18n('login.phoneError') + (state.error === 'esia' ? '' : ' hidden') + '></p>' +
-          '</div>' +
-          '<button class="btn p main blk" type="submit" ' + UI.i18n('esia.confirm') + '></button>' +
-          '<button class="btn blk" type="button" id="lg-esia-back" style="margin-top:12px" ' + UI.i18n('common.back') + '></button>' +
-        '</form>';
+      var allow = state.step === 'esiaAllow' && ACCOUNTS[state.esiaAccount];
+      var body;
+      if (allow) {
+        body = '<h1 style="font-size:26px" ' + UI.i18n('esia.allowTitle') + '></h1>' +
+          '<div class="gu-acc static"><span class="gu-ava" aria-hidden="true">' + UI.esc(allow.ini) + '</span><span><b>' + UI.esc(allow.name) +
+            '</b><br><span class="hint">' + UI.esc(UI.formatPhone(allow.phone)) + '</span></span></div>' +
+          '<p class="mut" ' + UI.i18n('esia.allowLead') + '></p>' +
+          '<ul class="gu-scope"><li ' + UI.i18n('esia.scope1') + '></li><li ' + UI.i18n('esia.scope2') + '></li><li ' + UI.i18n('esia.scope3') + '></li></ul>' +
+          '<div class="row" style="gap:12px">' +
+            '<button class="btn p main" type="button" id="gu-allow" ' + UI.i18n('esia.allow') + '></button>' +
+            '<button class="btn s main" type="button" id="gu-back" ' + UI.i18n('esia.deny') + '></button></div>';
+      } else {
+        body = '<h1 style="font-size:26px" ' + UI.i18n('esia.title') + '></h1>' +
+          '<p class="mut" ' + UI.i18n('esia.pick') + '></p>' +
+          ACCOUNTS.map(function (acc, i) {
+            return '<button class="gu-acc" type="button" data-account="' + i + '"><span class="gu-ava" aria-hidden="true">' + UI.esc(acc.ini) + '</span><span><b>' +
+              UI.esc(acc.name) + '</b><br><span class="hint">' + UI.esc(UI.formatPhone(acc.phone)) + ' · <span ' + UI.i18n('esia.test') + '></span></span></span></button>';
+          }).join('') +
+          '<button class="btn blk" type="button" id="gu-back" ' + UI.i18n('common.back') + '></button>';
+      }
+      return '<form class="card gu" novalidate>' +
+          '<div class="gu-bar"><span>Госуслуги</span><small ' + UI.i18n('esia.demo') + '></small></div>' +
+          '<div class="gu-body">' +
+            '<div class="alert" style="margin:0;font-weight:500" role="note"><span ' + UI.i18n('esia.stub') + '></span></div>' +
+            (state.error === 'esia' ? '<p class="error-text" role="alert" ' + UI.i18n('common.error') + '></p>' : '') +
+            body +
+          '</div></form>';
     }
 
     function afterVerify(res) {
@@ -142,9 +171,17 @@
           '<p class="mut" style="margin-top:12px" ' + UI.i18n('login.who', { phone: UI.formatPhone(user.phone) }) + '></p>' +
           '<p class="mut t-sm" style="margin-top:6px" ' + UI.i18n(user.districtId ? 'login.selected' : 'profile.noDistrict',
             { district: user.districtId ? UI.districtName(user.districtId) : '' }) + '></p>' +
+          (user.lockedUntil ? '<p class="note" style="margin-top:12px"><span class="t-sm" ' +
+            UI.i18n('profile.lockedUntil', { date: UI.formatDate(user.lockedUntil) }) + '></span></p>' : '') +
+          '<form class="fld" id="lg-name-form" novalidate style="margin:20px 0 0">' +
+            '<label for="lg-name" ' + UI.i18n('profile.name') + '></label>' +
+            '<div class="row" style="gap:12px"><input class="inp" id="lg-name" maxlength="40" autocomplete="name" style="flex:1 1 220px" value="' + UI.esc(user.displayName || '') + '">' +
+            '<button class="btn s" type="submit" ' + UI.i18n('profile.nameSave') + '></button></div>' +
+            '<p class="hint" id="lg-name-hint" ' + UI.i18n('profile.nameHint') + '></p>' +
+          '</form>' +
           '<div class="row" style="gap:12px;margin-top:24px">' +
             '<button class="btn p" type="button" id="lg-go" ' + UI.i18n('login.continue') + '></button>' +
-            '<button class="btn s" type="button" id="lg-district" ' + UI.i18n('profile.change') + '></button>' +
+            '<button class="btn s" type="button" id="lg-district" ' + UI.i18n('profile.change') + (user.lockedUntil ? ' disabled' : '') + '></button>' +
             '<button class="btn s" type="button" id="lg-out" ' + UI.i18n('login.logout') + '></button>' +
           '</div>' +
         '</div>';
@@ -154,7 +191,7 @@
       // шаг выбора округа идёт уже после входа
       var authed = window.API.isAuthed() && state.step !== 'district';
       var inner = authed ? authedHtml() : stepsHtml() +
-        (state.step === 'phone' ? phoneHtml() : state.step === 'esia' ? esiaHtml() : state.step === 'code' ? codeHtml() : districtHtml());
+        (state.step === 'phone' ? phoneHtml() : state.step === 'esia' || state.step === 'esiaAllow' ? esiaHtml() : state.step === 'code' ? codeHtml() : districtHtml());
 
       view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap">' +
           (authed || state.step !== 'phone' || !ctx.params.get('next') ? '' :
@@ -176,6 +213,18 @@
         if (go) go.addEventListener('click', function () { Router.go(next); });
         var change0 = view.querySelector('#lg-district');
         if (change0) change0.addEventListener('click', function () { state.step = 'district'; paint(); });
+        var nameForm = view.querySelector('#lg-name-form');
+        if (nameForm) nameForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var hint = view.querySelector('#lg-name-hint');
+          window.API.updateProfile(view.querySelector('#lg-name').value.trim()).then(function () {
+            hint.setAttribute('data-i18n', 'profile.nameSaved');
+            UI.apply(hint);
+          }).catch(function () {
+            hint.setAttribute('data-i18n', 'profile.nameError');
+            UI.apply(hint);
+          });
+        });
         var out = view.querySelector('#lg-out');
         if (out) out.addEventListener('click', function () {
           window.API.logout();
@@ -210,6 +259,9 @@
             inp.focus();
             return;
           }
+          var adult = view.querySelector('#lg-adult');
+          if (!adult.checked) { view.querySelector('#lg-adult-err').hidden = false; adult.focus(); return; }
+          state.adult = true;
           submit.disabled = true;
           window.API.requestCode(e164).then(function () {
             submit.disabled = false;
@@ -237,29 +289,32 @@
         return;
       }
 
-      if (state.step === 'esia') {
-        var eInp = view.querySelector('#lg-esia-phone');
-        var eErr = view.querySelector('#lg-esia-err');
-        var eBtn = form.querySelector('button[type=submit]');
-        eInp.addEventListener('input', function () { eInp.value = UI.maskPhone(eInp.value); eErr.hidden = true; });
-        view.querySelector('#lg-esia-back').addEventListener('click', function () { state.step = 'phone'; state.error = ''; paint(); });
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var e164 = UI.normalizePhone(eInp.value);
-          if (!e164) { eErr.hidden = false; eInp.setAttribute('aria-invalid', 'true'); eInp.focus(); return; }
-          eBtn.disabled = true;
+      if (state.step === 'esia' || state.step === 'esiaAllow') {
+        var back = view.querySelector('#gu-back');
+        if (back) back.addEventListener('click', function () { state.step = state.step === 'esiaAllow' ? 'esia' : 'phone'; state.error = ''; paint(); });
+        [].forEach.call(view.querySelectorAll('[data-account]'), function (button) {
+          button.addEventListener('click', function () { state.esiaAccount = Number(button.getAttribute('data-account')); state.step = 'esiaAllow'; state.error = ''; paint(); });
+        });
+        var allow = view.querySelector('#gu-allow');
+        if (allow) allow.addEventListener('click', function () {
+          var e164 = UI.normalizePhone(ACCOUNTS[state.esiaAccount].phone);
+          allow.disabled = true;
           state.phone = e164;
+          state.adult = true;
           window.API.requestCode(e164).then(function (res) {
             // демо-стенд возвращает код сам; у модераторов со служебным кодом его нужно ввести
             if (!res.dev_code) { state.step = 'code'; state.digits = ['', '', '', '']; paint(); focusOtp(0); return null; }
-            return window.API.verifyCode(e164, res.dev_code).then(afterVerify);
+            // имя из «учётной записи Госуслуг» становится именем для комментариев, если своего ещё нет
+            return window.API.verifyCode(e164, res.dev_code, true).then(function (r) {
+              if (r.user && r.user.displayName) return r;
+              return window.API.updateProfile(ACCOUNTS[state.esiaAccount].name).then(function (u) { return { user: u }; }).catch(function () { return r; });
+            }).then(afterVerify);
           }).catch(function () {
-            eBtn.disabled = false;
+            allow.disabled = false;
             state.error = 'esia';
             paint();
           });
         });
-        eInp.focus();
         return;
       }
 
@@ -297,7 +352,7 @@
           if (code.length < 4) { focusOtp(code.length); return; }
           var btn = form.querySelector('button[type=submit]');
           btn.disabled = true;
-          window.API.verifyCode(state.phone, code).then(function (res) {
+          window.API.verifyCode(state.phone, code, state.adult).then(function (res) {
             btn.disabled = false;
             afterVerify(res);
           }).catch(function () {
@@ -350,7 +405,13 @@
           btn2.disabled = true;
           window.API.setDistrict(state.districtId).then(function () {
             finish();
-          }).catch(function () { btn2.disabled = false; });
+          }).catch(function (err) {
+            btn2.disabled = false;
+            var problem = view.querySelector('#lg-district-err');
+            problem.setAttribute('data-i18n', err && err.status === 409 ? 'profile.locked' : 'common.error');
+            problem.hidden = false;
+            UI.apply(problem);
+          });
         });
         var back = view.querySelector('#lg-back');
         if (back) back.addEventListener('click', function () {

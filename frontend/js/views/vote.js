@@ -59,6 +59,70 @@
       '</article>';
   }
 
+  // Комментарии: читать могут все, писать — вошедшие жители; нарушения скрывает модератор.
+  function commentsHtml(list) {
+    var authed = window.API.isAuthed();
+    return '<h2 id="comments-title" style="font-size:24px" ' + UI.i18n('comments.title') + '></h2>' +
+      '<p class="hint" ' + UI.i18n('comments.rules') + '></p>' +
+      (authed
+        ? '<form class="fld" novalidate><label for="cm-text" ' + UI.i18n('comments.label') + '></label>' +
+          '<textarea class="inp ta" id="cm-text" maxlength="500"></textarea>' +
+          '<p class="error-text" id="cm-error" role="alert" hidden></p>' +
+          '<button class="btn p" type="submit" ' + UI.i18n('comments.send') + '></button></form>'
+        : '<p><a href="#/login?next=' + encodeURIComponent(location.hash) + '" ' + UI.i18n('comments.login') + '></a></p>') +
+      (list.length
+        ? '<ul class="comment-list">' + list.map(function (c) {
+            var action = !authed || c.mine ? '' : c.reported
+              ? '<p class="hint" ' + UI.i18n('comments.reported') + '></p>'
+              : '<button class="link-btn" type="button" data-report="' + c.id + '" ' + UI.i18n('comments.report') + '></button>';
+            return '<li><p class="cm-head"><b>' + UI.esc(c.author) + '</b>' + (c.mine ? ' <span class="hint" ' + UI.i18n('comments.you') + '></span>' : '') +
+              '<span class="hint">' + UI.esc((c.districtId ? ' · ' + UI.districtName(c.districtId) : '') + ' · ' + UI.formatDate(c.date)) + '</span></p>' +
+              '<p>' + UI.esc(c.text) + '</p>' + action + '</li>';
+          }).join('') + '</ul>'
+        : '<p class="hint" style="margin-top:16px" ' + UI.i18n('comments.empty') + '></p>');
+  }
+
+  function loadComments(surveyId) {
+    var box = document.getElementById('comments');
+    if (!box) return;
+    window.API.comments(surveyId).then(function (list) {
+      box.innerHTML = commentsHtml(list);
+      UI.apply(box);
+      box.querySelector('.comment-list') && box.querySelector('.comment-list').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-report]');
+        if (!btn) return;
+        var id = Number(btn.getAttribute('data-report'));
+        UI.modal({
+          title: UI.t('comments.reportTitle'),
+          text: UI.t('comments.reportText'),
+          actions: ['insult', 'spam', 'personal', 'other'].map(function (reason) {
+            return { label: UI.t('report.' + reason), onClick: function () {
+              window.API.reportComment(id, reason).then(function () { loadComments(surveyId); }).catch(function (err) {
+                if (err.status === 401) Router.go('#/login?next=' + encodeURIComponent(location.hash));
+                else loadComments(surveyId);
+              });
+            } };
+          }).concat([{ label: UI.t('dup.close'), primary: true }])
+        });
+      });
+      var form = box.querySelector('form');
+      if (!form) return;
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var area = box.querySelector('#cm-text');
+        var err = box.querySelector('#cm-error');
+        var text = area.value.trim();
+        function show(key) { err.setAttribute('data-i18n', key); err.hidden = false; UI.apply(err); area.focus(); }
+        err.hidden = true;
+        if (text.length < 3) { show('comments.short'); return; }
+        window.API.addComment(surveyId, text).then(function () { loadComments(surveyId); }).catch(function (e2) {
+          if (e2.status === 401) { Router.go('#/login?next=' + encodeURIComponent(location.hash)); return; }
+          show(e2.status === 429 ? 'comments.limit' : 'common.error');
+        });
+      });
+    }).catch(function () { box.innerHTML = ''; });
+  }
+
   Views.vote = function (view, ctx) {
     var id = ctx.args.id;
     view.innerHTML = loadingHtml();
@@ -162,8 +226,10 @@
             '</div>' +
             '<div class="card" id="poll-body"></div>' +
           '</div>' +
+          '<section class="comments" id="comments" aria-labelledby="comments-title"></section>' +
         '</div></section>';
       UI.apply(view);
+      loadComments(survey.id);
 
       var body = view.querySelector('#poll-body');
 

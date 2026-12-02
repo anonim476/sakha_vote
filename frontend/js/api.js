@@ -30,6 +30,29 @@
     return detail ? String(detail) : 'Ошибка ' + status;
   }
 
+  // Фото уменьшается в браузере до 1600 px и пересохраняется в JPEG: файл легче, а данные о месте съёмки (EXIF) не уходят.
+  function shrinkPhoto(file) {
+    var MAX = 1600;
+    function draw(img, w, h) {
+      var k = Math.min(1, MAX / Math.max(w, h));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * k);
+      canvas.height = Math.round(h * k);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (resolve) { canvas.toBlob(function (b) { resolve(b || file); }, 'image/jpeg', 0.85); });
+    }
+    if (window.createImageBitmap) {
+      return createImageBitmap(file).then(function (bmp) { return draw(bmp, bmp.width, bmp.height); }).catch(function () { return file; });
+    }
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); draw(img, img.naturalWidth, img.naturalHeight).then(resolve); };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
   function call(method, path, body) {
     var headers = { Accept: 'application/json' };
     if (body) headers['Content-Type'] = 'application/json';
@@ -69,7 +92,7 @@
 
   function saveUser(raw) {
     return districtList().then(function (list) {
-      auth.user = { id: raw.id, phone: raw.phone, role: raw.role, districtId: codeOf(list, raw.district_id) };
+      auth.user = { id: raw.id, phone: raw.phone, role: raw.role, districtId: codeOf(list, raw.district_id), lockedUntil: raw.district_locked_until || null, displayName: raw.display_name || null };
       write(K_USER, JSON.stringify(auth.user));
       return auth.user;
     });
@@ -87,6 +110,7 @@
       rejectReason: raw.reject_reason,
       photoUrl: raw.photo_url,
       topic: raw.topic,
+      editableUntil: raw.editable_until,
       resultPhoto: raw.result_photo_url,
       resultComment: raw.result_comment,
       surveyId: raw.survey_id,
@@ -159,7 +183,7 @@
   }
 
   window.API = {
-    topics: ['roads', 'light', 'yard', 'transport', 'clean', 'access', 'other'],
+    topics: ['urban', 'roads_utilities', 'education', 'culture', 'sport_social', 'economy', 'other'],
     districts: function () {
       return districtList().then(function (list) {
         var groups = ['cities', 'micro', 'villages', 'nasleg'].map(function (g) {
@@ -178,6 +202,27 @@
         return call('POST', '/api/ideas', ideaBody(idea, list));
       });
     },
+    // автор правит идею, пока её не увидел модератор, или отправляет сразу
+    updateIdea: function (ideaId, idea) {
+      return districtList().then(function (list) {
+        return call('PUT', '/api/ideas/' + ideaId + '/edit', ideaBody(idea, list));
+      });
+    },
+    uploadPhoto: function (file) {
+      return shrinkPhoto(file).then(function (blob) {
+        var headers = { Accept: 'application/json' };
+        if (auth.token) headers.Authorization = 'Bearer ' + auth.token;
+        return fetch(BASE + '/api/uploads', { method: 'POST', headers: headers, body: blob });
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok) { var err = new Error(errorText(data, r.status)); err.status = r.status; throw err; }
+          return data.url;
+        });
+      });
+    },
+    updateProfile: function (name) { return call('PATCH', '/api/auth/me', { display_name: name || null }).then(saveUser); },
+    reportComment: function (id, reason) { return call('POST', '/api/comments/' + id + '/report', { reason: reason }); },
+    sendIdea: function (ideaId) { return call('POST', '/api/ideas/' + ideaId + '/send'); },
     resubmitIdea: function (ideaId, idea) {
       return districtList().then(function (list) {
         return call('PUT', '/api/ideas/' + ideaId + '/resubmit', ideaBody(idea, list));
@@ -196,16 +241,23 @@
       });
     },
     survey: survey,
+    comments: function (surveyId) {
+      return Promise.all([call('GET', '/api/surveys/' + encodeURIComponent(surveyId) + '/comments'), districtList()]).then(function (r) {
+        return r[0].map(function (c) { return { id: c.id, text: c.text, date: c.created_at, mine: c.mine, reported: c.reported, author: c.author, districtId: codeOf(r[1], c.district_id) }; });
+      });
+    },
+    addComment: function (surveyId, text) { return call('POST', '/api/surveys/' + encodeURIComponent(surveyId) + '/comments', { text: text }); },
     results: results,
     vote: function (surveyId, optionId) {
       return call('POST', '/api/vote', { survey_id: surveyId, option_id: optionId })
         .then(function () { return results(surveyId); });
     },
     requestCode: function (phone) { return call('POST', '/api/auth/request-code', { phone: phone }); },
-    verifyCode: function (phone, code) {
-      return call('POST', '/api/auth/verify-code', { phone: phone, code: code }).then(function (data) {
+    verifyCode: function (phone, code, adult) {
+      return call('POST', '/api/auth/verify-code', { phone: phone, code: code, adult: !!adult }).then(function (data) {
         auth.token = data.access_token;
         write(K_TOKEN, auth.token);
+        if (adult) write('golos.adult', '1');
         return saveUser(data.user).then(function (user) { return { user: user }; });
       });
     },
@@ -220,6 +272,7 @@
       return call('GET', '/api/auth/me').then(saveUser);
     },
     auth: function () { return auth; },
+    adultConfirmed: function () { return read('golos.adult') === '1'; },
     isAuthed: function () { return !!(auth.token && auth.user); },
     isStaff: function () { return !!(auth.user && (auth.user.role === 'moderator' || auth.user.role === 'admin')); },
     logout: logout,
@@ -243,6 +296,9 @@
       return call('POST', '/api/admin/ideas/' + ideaId + '/moderate', { decision: decision, reason: reason || null, topic: topic || null });
     },
     actions: function () { return call('GET', '/api/admin/actions'); },
+    adminComments: function () { return call('GET', '/api/admin/comments'); },
+    dismissReports: function (id) { return call('POST', '/api/admin/comments/' + id + '/dismiss'); },
+    hideComment: function (id, hidden) { return call('PATCH', '/api/admin/comments/' + id, { hidden: hidden }); },
     users: function (query) {
       var q = query || {};
       return call('GET', '/api/admin/users?q=' + encodeURIComponent(q.q || '') + '&role=' + encodeURIComponent(q.role || '') +

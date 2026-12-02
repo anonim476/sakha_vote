@@ -3,27 +3,29 @@
   // Якутск живёт по UTC+9: даты из формы относятся к этому поясу
   var TZ = '+09:00';
   var TOPICS = {
-    roads: 'Дороги и тротуары', light: 'Освещение', yard: 'Дворы и площадки', transport: 'Транспорт и остановки',
-    clean: 'Уборка и снег', access: 'Доступная среда', other: 'Другое'
+    urban: 'Благоустройство и городская среда', roads_utilities: 'Дороги, транспорт и ЖКХ', education: 'Образование, наука и ИТ',
+    culture: 'Культура, родные языки и туризм', sport_social: 'Спорт, здоровье и соцподдержка',
+    economy: 'Экономика, безопасность и сельское хозяйство', other: 'Другое'
   };
   var VIEWS = {
     overview: { title: 'Обзор', lead: 'Сколько идей на каждом этапе и что требует вашего решения.' },
-    queue: { title: 'Идеи на проверке', lead: 'Новые идеи жителей. Сначала самые давние.', empty: 'Все идеи проверены.', filter: true },
+    queue: { title: 'Идеи на проверке', lead: 'Идеи появляются здесь, когда автор отправил их сам или прошло время на правку (по умолчанию 30 минут). Сначала самые давние.', empty: 'Все идеи проверены.', filter: true },
     ready: { title: 'Готовы к голосованию', lead: 'Идеи набрали поддержку соседей. Запустите голосование или возьмите идею в работу.', empty: 'Пока нет идей, набравших поддержку.', filter: true },
     polls: { title: 'Идут голосования', lead: 'Текущие результаты. После завершения идея переходит в работу при любом результате.', empty: 'Активных голосований нет.' },
     work: { title: 'В работе', lead: 'Назначьте ответственного и срок, а по завершении приложите фото результата.', empty: 'Нет идей в работе.', filter: true },
     done: { title: 'Реализовано', lead: 'Эти идеи видны жителям в разделе «Было — Стало».', empty: 'Пока ничего не реализовано.', filter: true },
+    comments: { title: 'Комментарии', lead: 'Сначала комментарии с жалобами жителей. Нарушение можно скрыть, необоснованные жалобы — отклонить.', empty: 'Комментариев пока нет.' },
     journal: { title: 'Журнал действий', lead: 'Последние решения модераторов: кто, что и когда сделал.', empty: 'Действий пока не было.' },
     users: { title: 'Пользователи и роли', lead: 'Назначать роли может только администратор.' }
   };
   var REASONS = ['Не указан точный адрес', 'Такая идея уже подана', 'Вопрос не относится к ведению города', 'Недостаточно описания проблемы'];
   var ACTIONS = {
     approve: 'Идея принята', reject: 'Идея отклонена', start_survey: 'Запущено голосование', close: 'Голосование завершено',
-    in_progress: 'Ход работ обновлён', completed: 'Идея реализована'
+    in_progress: 'Ход работ обновлён', completed: 'Идея реализована', hide_comment: 'Комментарий скрыт', restore_comment: 'Комментарий возвращён', dismiss_reports: 'Жалобы отклонены'
   };
   var DONE = {
     approve: 'Идея принята и собирает поддержку.', reject: 'Идея отклонена, автор увидит причину.', start: 'Голосование запущено.',
-    close: 'Голосование завершено.', work: 'Идея переведена в работу.', save: 'Ход работ сохранён.', complete: 'Идея отмечена реализованной.'
+    close: 'Голосование завершено.', work: 'Идея переведена в работу.', hide: 'Комментарий скрыт.', restore: 'Комментарий возвращён.', dismiss: 'Жалобы отклонены, комментарий остаётся.', save: 'Ход работ сохранён.', complete: 'Идея отмечена реализованной.'
   };
   var SHOW = 5;
 
@@ -70,7 +72,7 @@
   function daysFrom(iso) { return Math.floor((Date.now() - new Date(iso).getTime()) / 86400000); }
 
   // — разметка —
-  function isUrl(url) { return !!url && /^https?:\/\//i.test(url); }
+  function isUrl(url) { return !!url && /^(https?:\/\/|\/uploads\/)/i.test(url); }
   function field(label, control, wide) {
     return '<label class="fld' + (wide ? ' wide' : '') + '"><span class="fw">' + label + '</span>' + control + '</label>';
   }
@@ -171,9 +173,23 @@
         actions: '<div class="mod-form">' +
             field('Ответственный', '<input class="inp" name="assignee" maxlength="200" placeholder="например, управа округа" value="' + esc(idea.assignee) + '">') +
             field('Срок', '<input class="inp" type="date" name="deadline" value="' + (idea.deadline ? localDay(new Date(idea.deadline)) : '') + '">') +
-            field('Ссылка на фото результата (нужна для завершения)', '<input class="inp" type="url" name="photo" maxlength="500" placeholder="https://" value="' + esc(idea.result_photo_url) + '">', true) +
+            field('Фото результата с устройства (нужно для завершения)', '<input class="file-inp" type="file" name="photo-file" accept="image/jpeg,image/png,image/webp">' +
+              (isUrl(idea.result_photo_url) ? '<span class="hint">Уже приложено: <a href="' + esc(idea.result_photo_url) + '" target="_blank" rel="noopener">открыть фото</a>. Новый файл заменит его.</span>' : ''), true) +
             field('Комментарий о результате', '<textarea class="inp ta" name="comment" maxlength="2000">' + esc(idea.result_comment) + '</textarea>', true) +
           '</div><div class="mod-buttons">' + button('save', 'Сохранить', 'p') + button('complete', 'Отметить реализованной') + '</div>'
+      });
+    },
+    comments: function (c) {
+      var REASON = { insult: 'оскорбление', spam: 'спам или реклама', personal: 'личные данные', other: 'другое' };
+      var reasons = Object.keys(c.reasons || {}).map(function (k) { return (REASON[k] || k) + ' — ' + c.reasons[k]; }).join(', ');
+      return card({
+        id: c.id, title: c.survey_title, text: c.text,
+        tags: (c.hidden ? '<span class="badge b-late">Скрыт</span>' : '<span class="badge b-ok">Виден жителям</span>') +
+          (c.reports ? '<span class="badge b-late">Жалоб: ' + c.reports + '</span>' : ''),
+        facts: [['Автор', esc((c.author_name ? c.author_name + ', ' : '') + c.author_phone)], ['Когда', esc(timeText(c.created_at))]]
+          .concat(reasons ? [['Жалобы', esc(reasons)]] : []),
+        actions: '<div class="mod-buttons">' + (c.hidden ? button('restore', 'Вернуть', 'p') : button('hide', 'Скрыть', c.reports ? 'danger' : 's')) +
+          (c.reports && !c.hidden ? button('dismiss', 'Жалобы необоснованны') : '') + '</div>'
       });
     },
     done: function (idea) {
@@ -200,12 +216,14 @@
   function overviewHtml() {
     var steps = [['queue', 'На проверке'], ['ready', 'Готовы к голосованию'], ['polls', 'Голосования'], ['work', 'В работе'], ['done', 'Реализовано']];
     var late = data.work.filter(function (i) { return i.deadline && new Date(i.deadline).getTime() < Date.now(); }).length;
+    var flagged = data.comments.filter(function (c) { return c.reports && !c.hidden; }).length;
     var overdue = data.polls.filter(function (p) { return p.survey.ends_at && new Date(p.survey.ends_at).getTime() < Date.now(); }).length;
     var tasks = [
       [data.queue.length, 'queue', plural(data.queue.length, 'идея ждёт проверки', 'идеи ждут проверки', 'идей ждут проверки'), 'Проверить'],
       [data.ready.length, 'ready', plural(data.ready.length, 'идея набрала поддержку', 'идеи набрали поддержку', 'идей набрали поддержку'), 'Запустить голосование'],
       [overdue, 'polls', plural(overdue, 'голосование пора завершить', 'голосования пора завершить', 'голосований пора завершить'), 'Подвести итоги'],
-      [late, 'work', plural(late, 'работа просрочена', 'работы просрочены', 'работ просрочено'), 'Посмотреть']
+      [late, 'work', plural(late, 'работа просрочена', 'работы просрочены', 'работ просрочено'), 'Посмотреть'],
+      [flagged, 'comments', plural(flagged, 'комментарий с жалобой', 'комментария с жалобами', 'комментариев с жалобами'), 'Проверить']
     ].filter(function (t) { return t[0]; });
     return '<ul class="stats">' + steps.map(function (s) {
         return '<li><a href="#' + s[0] + '"><b>' + data[s[0]].length + '</b><span>' + s[1] + '</span></a></li>';
@@ -243,7 +261,8 @@
     });
     if (!data || current === 'users') return;
     [].forEach.call(document.querySelectorAll('[data-count]'), function (el) {
-      var n = data[el.getAttribute('data-count')].length;
+      var list = data[el.getAttribute('data-count')];
+      var n = el.getAttribute('data-count') === 'comments' ? list.filter(function (c) { return c.reports && !c.hidden; }).length : list.length;
       el.textContent = n;
       el.classList.toggle('zero', !n);
     });
@@ -262,13 +281,13 @@
   }
 
   function load() {
-    return Promise.all([API.moderatorQueue(), API.allIdeas(), API.activeSurveys(), API.actions()]).then(function (r) {
+    return Promise.all([API.moderatorQueue(), API.allIdeas(), API.activeSurveys(), API.actions(), API.adminComments()]).then(function (r) {
       var ideas = r[1];
       function only(status) { return ideas.filter(function (i) { return i.status === status; }); }
       return Promise.all(r[2].map(function (s) {
         return API.surveyResults(s.id).then(function (results) { return { survey: s, results: results }; });
       })).then(function (polls) {
-        data = { queue: r[0], ready: only('ready_for_survey'), polls: polls, work: only('in_progress'), done: only('completed'), journal: r[3] };
+        data = { queue: r[0], ready: only('ready_for_survey'), polls: polls, work: only('in_progress'), done: only('completed'), journal: r[3], comments: r[4] };
         render();
       });
     });
@@ -302,17 +321,24 @@
       });
     }
     if (action === 'close') return API.closeSurvey(id);
+    if (action === 'hide' || action === 'restore') return API.hideComment(id, action === 'hide');
+    if (action === 'dismiss') return API.dismissReports(id);
     if (action === 'work') return API.updateStatus(id, { status: 'in_progress' });
 
-    var photo = value('photo');
-    if (photo && !isUrl(photo)) return 'Ссылка на фото должна начинаться с http:// или https://';
-    if (action === 'complete' && !photo) return 'Для завершения добавьте ссылку на фото результата.';
-    return API.updateStatus(id, {
-      status: action === 'complete' ? 'completed' : 'in_progress',
-      assignee: value('assignee') || null,
-      deadline: value('deadline') ? value('deadline') + 'T23:59:59' + TZ : null,
-      result_photo_url: photo || null,
-      result_comment: value('comment') || null
+    var idea = (data.work || []).filter(function (i) { return i.id === id; })[0] || {};
+    var picker = document.querySelector('[data-id="' + id + '"] [name="photo-file"]');
+    var file = picker && picker.files && picker.files[0];
+    var existing = isUrl(idea.result_photo_url) ? idea.result_photo_url : null;
+    if (file && !/^image\/(jpeg|png|webp)$/.test(file.type)) return 'Подойдёт фото в формате JPG, PNG или WebP.';
+    if (action === 'complete' && !file && !existing) return 'Для завершения приложите фото результата.';
+    return (file ? API.uploadPhoto(file) : Promise.resolve(existing)).then(function (photo) {
+      return API.updateStatus(id, {
+        status: action === 'complete' ? 'completed' : 'in_progress',
+        assignee: value('assignee') || null,
+        deadline: value('deadline') ? value('deadline') + 'T23:59:59' + TZ : null,
+        result_photo_url: photo || null,
+        result_comment: value('comment') || null
+      });
     });
   }
 

@@ -3,7 +3,7 @@
   var Views = window.Views = window.Views || {};
 
   function photo(url, key) {
-    return url && /^https?:\/\//i.test(url)
+    return url && /^(https?:\/\/|\/uploads\/)/i.test(url)
       ? '<img src="' + UI.esc(url) + '" alt="" style="width:100%;border-radius:12px">'
       : '<p class="mut no-photo" ' + UI.i18n(key) + '></p>';
   }

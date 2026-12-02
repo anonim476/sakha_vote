@@ -97,6 +97,10 @@
     return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   };
 
+  UI.formatTime = function (iso) {
+    return new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  };
+
   UI.percent = function (part, total) { return total > 0 ? Math.round(part * 100 / total) : 0; };
 
   // — модальное окно (F.8). actions: [{label, primary, onClick, close}] —

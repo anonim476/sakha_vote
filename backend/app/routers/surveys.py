@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
-from ..models import Survey, SurveyOption, SurveyStatus, User, Vote
-from ..schemas import ResultsOut, SurveyOut, VoteIn, VoteOut
+from .auth import public_name
+from ..models import Comment, CommentReport, Survey, SurveyOption, SurveyStatus, User, Vote
+from ..schemas import CommentIn, CommentOut, ReportIn, ResultsOut, SurveyOut, VoteIn, VoteOut
 
 router = APIRouter(prefix="/api", tags=["surveys"])
 
@@ -32,6 +33,59 @@ def get_survey(survey_id: int, user: User | None = Depends(get_optional_user), d
     if not survey:
         raise HTTPException(status_code=404, detail="Survey not found")
     return survey_out(db, survey, user)
+
+
+MAX_COMMENTS_PER_SURVEY = 10
+
+
+def comment_view(comment: Comment, user: User | None, reported: set[int] | None = None) -> CommentOut:
+    # автор — имя из профиля или номер со скрытыми цифрами; полный номер видят только модераторы
+    return CommentOut(id=comment.id, text=comment.text, created_at=comment.created_at, district_id=comment.user.district_id,
+                      author=public_name(comment.user), mine=bool(user and user.id == comment.user_id),
+                      reported=comment.id in (reported or set()))
+
+
+@router.get("/surveys/{survey_id}/comments", response_model=list[CommentOut])
+def list_comments(survey_id: int, limit: int = 50, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    if not db.get(Survey, survey_id):
+        raise HTTPException(status_code=404, detail="Survey not found")
+    query = select(Comment).where(Comment.survey_id == survey_id, Comment.hidden.is_(False)).order_by(Comment.id.desc()).limit(min(max(limit, 1), 100))
+    comments = list(db.scalars(query))
+    reported = set(db.scalars(select(CommentReport.comment_id).where(CommentReport.user_id == user.id))) if user else set()
+    return [comment_view(c, user, reported) for c in comments]
+
+
+@router.post("/comments/{comment_id}/report", status_code=201)
+def report_comment(comment_id: int, payload: ReportIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    comment = db.get(Comment, comment_id)
+    if not comment or comment.hidden:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    if comment.user_id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot report your own comment")
+    db.add(CommentReport(comment_id=comment.id, user_id=user.id, reason=payload.reason))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="You already reported this comment")
+    return {"comment_id": comment.id, "message": "Report accepted"}
+
+
+@router.post("/surveys/{survey_id}/comments", response_model=CommentOut, status_code=201)
+def add_comment(survey_id: int, payload: CommentIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not db.get(Survey, survey_id):
+        raise HTTPException(status_code=404, detail="Survey not found")
+    text = " ".join(payload.text.split())
+    if len(text) < 3:
+        raise HTTPException(status_code=422, detail="Comment is too short")
+    mine = db.scalar(select(func.count(Comment.id)).where(Comment.survey_id == survey_id, Comment.user_id == user.id)) or 0
+    if mine >= MAX_COMMENTS_PER_SURVEY:
+        raise HTTPException(status_code=429, detail="Too many comments in this survey")
+    comment = Comment(survey_id=survey_id, user_id=user.id, text=text)
+    db.add(comment)
+    db.commit()
+    db.refresh(comment)
+    return comment_view(comment, user)
 
 
 @router.post("/vote", response_model=VoteOut, status_code=201)

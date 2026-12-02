@@ -46,6 +46,7 @@
   News.cardHtml = function (e) {
     var n = e.n, g = cls(e.group);
     return '<article class="ncard">' +
+      '<img class="thumb" src="assets/news/' + (g.replace('g-', '') || 'cities') + '.svg" alt="" loading="lazy">' +
       '<div class="nhead ' + g + '"><span class="dn" data-i18n="dist.' + UI.esc(e.districtId) + '"></span>' +
         '<time datetime="' + UI.esc(n.date) + '">' + UI.esc(UI.formatDate(n.date)) + '</time></div>' +
       '<div class="nbody"><h3>' + UI.esc(n.title) + '</h3><p>' + UI.esc(n.text) + '</p>' +

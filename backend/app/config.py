@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
     support_threshold: int = 3
+    # Сколько дней нельзя менять округ после выбора (0 — без ограничения). Модераторов это не касается.
+    district_lock_days: int = 30
+    # Сколько минут автор может править идею до того, как её увидит модератор (0 — окна нет).
+    edit_window_minutes: int = 30
+    # Куда сохранять загруженные фото и их предельный размер.
+    upload_dir: str = "uploads"
+    max_upload_mb: int = 5
     debug: bool = True
     admin_phones: str = ""
     demo_code: str = "1234"

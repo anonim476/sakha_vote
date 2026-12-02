@@ -43,7 +43,7 @@
               return '<option value="' + t + '" ' + UI.i18n(t === 'all' ? 'filter.allTopics' : 'topic.' + t) + '></option>';
             }).join('') + '</select></div></div>') +
         (limit ? '' : '<div class="tabs" role="group" ' + UI.i18nAria('filter.status') + '>' + tabsHtml() + '</div>') +
-        '<div id="feed-state" class="hint" role="status" style="margin:16px 0" ' + UI.i18n('common.loading') + '></div>' +
+        '<div id="feed-state" class="hint" role="status" style="margin:16px 0"><span ' + UI.i18n('common.loading') + '></span></div>' +
         '<div class="grid3" id="feed-grid"></div>' +
       '</div></section>';
     UI.apply(view);
@@ -71,8 +71,8 @@
         } else if (idea.canSupport || !window.API.isAuthed()) {
           action = '<button class="btn s blk" type="button" data-support="' + idea.id + '" ' + UI.i18n('idea.support') + '></button>';
         } else {
-          action = '<button class="btn blk" type="button" disabled ' + UI.i18n('idea.support') + '></button>' +
-            '<p class="lock">' + UI.lockIcon + '<span ' + UI.i18n('idea.districtOnly', { district: UI.districtOf(idea.districtId) }) + '></span></p>';
+          // житель другого округа: вместо неактивной кнопки — короткое пояснение
+          action = '<p class="lock">' + UI.lockIcon + '<span ' + UI.i18n('idea.districtOnly', { district: UI.districtOf(idea.districtId) }) + '></span></p>';
         }
         foot = '<div class="foot"><div>' +
             '<div class="pb" role="img" ' + UI.i18nAria('idea.supportAria', params) + '><div style="width:' + pct + '%"></div></div>' +
@@ -91,10 +91,15 @@
       } else if (idea.status === 'done') {
         foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.done') + '></span></div>';
       } else if (idea.status === 'moderation') {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.moderating') + '></span></div>';
+        foot = idea.editableUntil
+          ? '<div class="foot"><span class="fw" ' + UI.i18n('idea.editUntil', { time: UI.formatTime(idea.editableUntil) }) + '></span>' +
+            '<a class="btn s blk" href="#/edit/' + idea.id + '" ' + UI.i18n('idea.edit') + '></a>' +
+            '<button class="btn p blk" type="button" data-send="' + idea.id + '" ' + UI.i18n('idea.sendNow') + '></button></div>'
+          : '<div class="foot"><span class="fw" ' + UI.i18n('idea.moderating') + '></span></div>';
       }
 
       return '<article class="card idea" data-card="' + idea.id + '">' +
+          '<img class="thumb" src="' + UI.esc(/^\/uploads\//.test(idea.photoUrl || '') ? idea.photoUrl : 'assets/topics/' + (idea.topic || 'other') + '.svg') + '" alt="" loading="lazy">' +
           '<div class="badges"><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' +
             UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span>' +
             '<span class="topic-tag" ' + UI.i18n('topic.' + (idea.topic || 'other')) + '></span></div>' +
@@ -215,6 +220,12 @@
     });
 
     grid.addEventListener('click', function (e) {
+      var now = e.target.closest ? e.target.closest('[data-send]') : null;
+      if (now) {
+        now.disabled = true;
+        window.API.sendIdea(Number(now.getAttribute('data-send'))).then(load).catch(function () { now.disabled = false; });
+        return;
+      }
       var btn = e.target.closest ? e.target.closest('[data-support]') : null;
       if (btn) support(btn);
     });

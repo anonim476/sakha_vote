@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сайт временно недоступен — Голос Горожанина — Якутск</title>
+<meta name="theme-color" content="#32384B">
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
+
+<div class="top"><div class="c">
+  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
+    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span class="tl full" data-i18n="a11y.label">Версия для слабовидящих</span>
+    <span class="short" data-i18n="a11y.short">Слабовидящим</span>
+  </button>
+  <div class="lang" role="group" aria-label="Язык / Тыл">
+    <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">Рус</button>
+    <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">Саха</button>
+  </div>
+</div></div>
+
+<div class="a11y-bar" id="a11y-panel" hidden><div class="c">
+  <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
+    <span id="a11y-fs" data-i18n="a11y.size">Размер шрифта</span>
+    <button class="a11y-opt" type="button" data-fs="100" data-i18n-aria="a11y.fs100" aria-label="Обычный шрифт" style="font-size:18px">А</button>
+    <button class="a11y-opt" type="button" data-fs="125" data-i18n-aria="a11y.fs125" aria-label="Крупный шрифт" style="font-size:23px">А</button>
+    <button class="a11y-opt" type="button" data-fs="150" data-i18n-aria="a11y.fs150" aria-label="Очень крупный шрифт" style="font-size:28px">А</button>
+  </div>
+  <div class="a11y-group" role="group" aria-labelledby="a11y-cl">
+    <span id="a11y-cl" data-i18n="a11y.color">Цвета сайта</span>
+    <button class="a11y-opt sw-n" type="button" data-theme="" data-i18n-aria="a11y.themeN" aria-label="Обычные цвета">Ц</button>
+    <button class="a11y-opt sw-bw" type="button" data-theme="bw" data-i18n-aria="a11y.themeBW" aria-label="Чёрный текст на белом">Ц</button>
+    <button class="a11y-opt sw-wb" type="button" data-theme="wb" data-i18n-aria="a11y.themeWB" aria-label="Белый текст на чёрном">Ц</button>
+  </div>
+  <button class="a11y-reset" type="button" data-i18n="a11y.reset">Обычная версия сайта</button>
+</div></div>
+
+<header class="hd"><div class="c">
+  <a class="brand" href="/">
+    <img src="/assets/logo-yakutsk.png" alt="Герб Якутска">
+    <div><div class="org" data-i18n="brand.org">Окружная администрация города Якутска</div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
+  </a>
+  <a class="hd-link" href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="top.site">Официальный сайт города</a>
+</div></header>
+
+<main id="main" tabindex="-1">
+  <section class="err-page"><div class="c wrap">
+    <p class="err-code" aria-hidden="true">503</p>
+    <h1 data-i18n="error.unavailableTitle">Сайт временно недоступен</h1>
+    <p class="lead" data-i18n="error.unavailableText">Идут работы или сервер перезапускается. Попробуйте зайти через несколько минут.</p>
+    <div class="row" style="gap:12px">
+      <a class="btn p main" href="" data-i18n="error.reload">Обновить страницу</a>
+      <a class="btn s main" href="/#/ideas" data-i18n="nav.ideas">Идеи</a>
+      <a class="btn s main" href="/#/votes" data-i18n="nav.votes">Голосования</a>
+    </div>
+  </div></section>
+</main>
+
+<footer class="site-footer">
+  <div class="c fc">
+    <div><h4 data-i18n="footer.org">Городской округ «Город Якутск»</h4>
+      <p><a href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="footer.official">Официальный сайт Окружной администрации города Якутска</a></p></div>
+    <div><h4 data-i18n="footer.sections">Разделы</h4><ul>
+      <li><a href="/#/ideas" data-i18n="nav.ideas">Идеи</a></li><li><a href="/#/votes" data-i18n="nav.votes">Голосования</a></li>
+      <li><a href="/#/news" data-i18n="nav.news">Новости</a></li><li><a href="/#/results" data-i18n="nav.results">Результаты</a></li></ul></div>
+    <div><h4 data-i18n="footer.about">О платформе</h4><p data-i18n="brand.sub">Платформа участия жителей Якутска</p></div>
+  </div>
+  <div class="copy"><div class="c"><span data-i18n="footer.demo">Прототип. Хакатон «Зимний 2026», трек №3</span></div></div>
+</footer>
+
+<script src="/i18n/ru.js"></script>
+<script src="/i18n/sah.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

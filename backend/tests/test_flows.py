@@ -938,3 +938,30 @@ def test_concurrent_translation_of_same_idea_does_not_fail(client, login, monkey
     with SessionLocal() as db:
         rows = db.query(IdeaTranslation).filter_by(idea_id=idea_id, lang="sah").all()
         assert len(rows) == 1 and rows[0].title == "[sah] " + IDEA["title"]
+
+
+def test_survey_shows_first_idea_photo_and_topic(client, login):
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    photos = ["/uploads/first.jpg", "/uploads/second.jpg"]
+    idea_id = client.post("/api/ideas", json={**IDEA, "topic": "urban", "photos": photos}, headers=author).json()["id"]
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    client.post(f"/api/ideas/{idea_id}/support", headers=login(NEIGHBOUR, district_id=1))
+    survey = client.post("/api/admin/surveys", headers=admin, json={
+        "idea_id": idea_id, "title": "Ставим фонари?", "options": [{"text": "Да"}, {"text": "Нет"}],
+        "starts_at": "2020-01-01T00:00:00+09:00", "ends_at": "2999-01-01T00:00:00+09:00",
+    }).json()
+    one = client.get(f"/api/surveys/{survey['id']}").json()
+    assert (one["photo_url"], one["topic"]) == ("/uploads/first.jpg", "urban")
+    listed = [s for s in client.get("/api/surveys").json() if s["id"] == survey["id"]][0]
+    assert listed["photo_url"] == "/uploads/first.jpg"
+
+    # голосование без идеи — без обложки, сайт покажет иллюстрацию
+    plain = client.post("/api/admin/surveys", headers=admin, json={
+        "title": "Общий опрос", "scope": "city", "options": [{"text": "Да"}, {"text": "Нет"}],
+        "starts_at": "2020-01-01T00:00:00+09:00", "ends_at": "2999-01-01T00:00:00+09:00",
+    })
+    if plain.status_code in (200, 201):
+        got = client.get(f"/api/surveys/{plain.json()['id']}").json()
+        assert got["photo_url"] is None and got["topic"] is None

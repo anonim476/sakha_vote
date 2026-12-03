@@ -247,6 +247,9 @@ class SurveyOut(ORMModel):
     options: list[SurveyOptionOut]
     voted_option_id: int | None = None
     votes_total: int = 0
+    # обложка карточки: первое фото идеи «как сейчас»; без фото сайт показывает иллюстрацию темы
+    photo_url: str | None = None
+    topic: str | None = None
 
 
 class VoteIn(BaseModel):

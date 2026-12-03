@@ -48,9 +48,14 @@
     return s.endsAt ? UI.esc(UI.t('poll.until', { date: UI.formatDate(s.endsAt) })) : '';
   }
 
+  // фото идеи (обрезается под рамку) или иллюстрация её темы
+  function coverSrc(s) {
+    return s.photo || 'assets/topics/' + (s.topic || 'urban') + '.svg';
+  }
+
   function surveyCard(s) {
     return '<a class="card idea survey-card idea-link" href="#/vote/' + s.id + '" data-active="' + s.active + '">' +
-        '<img class="survey-art" src="assets/topics/urban.svg" alt="">' +
+        '<img class="survey-art' + (s.photo ? ' is-photo' : '') + '" src="' + UI.esc(coverSrc(s)) + '" alt="" loading="lazy">' +
         '<div><span class="badge ' + (s.active ? 'b-gold' : 'b-gray') + '" ' + UI.i18n(s.active ? 'vote.badge' : 'poll.closed') + '></span></div>' +
         '<h2>' + UI.esc(s.question) + '</h2>' +
         '<p class="mut t-sm">' + untilText(s) + (s.endsAt ? ' · ' : '') + '<span ' + UI.i18n('result.total', { n: s.votesTotal }) + '></span></p>' +
@@ -226,12 +231,15 @@
           '<a class="back-link" href="#/ideas" ' + UI.i18n('poll.back') + '></a>' +
           '<div class="vgrid" style="margin-top:24px">' +
             '<div class="card gold">' +
+              (survey.ideaId ? '<a class="poll-cover" href="#/idea/' + survey.ideaId + '">' +
+                '<img class="' + (survey.photo ? 'is-photo' : '') + '" src="' + UI.esc(coverSrc(survey)) + '" alt=""></a>' : '') +
               '<div><span class="badge ' + (closed ? 'b-gray' : 'b-gold') + '" ' +
                 UI.i18n(closed ? 'poll.closed' : 'vote.badge') + '></span></div>' +
               '<h1 style="font-size:28px;margin-top:16px">' + UI.esc(survey.question) + '</h1>' +
               (survey.description ? '<p class="mut t-md" style="margin-top:12px">' + UI.esc(survey.description) + '</p>' : '') +
               '<p class="mut t-sm" style="margin-top:16px">' +
                 untilText(survey) + '</p>' +
+              (survey.ideaId ? '<p style="margin-top:12px"><a href="#/idea/' + survey.ideaId + '" ' + UI.i18n('poll.idea') + '></a></p>' : '') +
               '<div class="note" style="margin-top:24px;display:grid;gap:4px">' +
                 '<span class="fw" ' + UI.i18n('poll.next') + '></span>' +
                 '<span class="mut t-sm" ' + UI.i18n('poll.nextText') + '></span>' +

@@ -951,3 +951,12 @@ html.fs-150 .dmap-grid{grid-template-columns:1fr}
 @media(min-width:601px) and (max-width:940px){.navbar .nav a{font-size:14px;padding:0 6px}}
 /* крупный шрифт 125% на планшете: главный блок в одну колонку, карточка голосования не вылезает за край */
 @media(max-width:1000px){html.fs-125 .intro-grid{grid-template-columns:minmax(0,1fr)}}
+/* Фото идеи в голосованиях: обрезается под рамку, иллюстрация темы — целиком */
+.survey-card{grid-template-columns:132px minmax(0,1fr)}
+.survey-card>.survey-art{background:var(--bg2)}
+.survey-card>.survey-art:not(.is-photo){object-fit:contain}
+.survey-card>.survey-art.is-photo{object-fit:cover;object-position:center}
+.poll-cover{display:block;margin:-4px 0 16px;border-radius:12px;overflow:hidden;background:var(--bg2)}
+.poll-cover img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+.poll-cover img.is-photo{object-fit:cover}
+@media(max-width:600px){.survey-card{grid-template-columns:96px minmax(0,1fr)}}

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
 from .auth import public_name
-from ..models import BallotEvent, Comment, Initiative, InitiativeStatus, CommentReport, Survey, SurveyOption, SurveyStatus, User, Vote
+from ..models import BallotEvent, Comment, IdeaPhoto, Initiative, InitiativeStatus, CommentReport, Survey, SurveyOption, SurveyStatus, User, Vote
 from ..schemas import CommentIn, CommentOut, ReportIn, ResultsOut, SurveyOut, VoteIn, VoteOut
 
 router = APIRouter(prefix="/api", tags=["surveys"])
@@ -17,7 +17,13 @@ router = APIRouter(prefix="/api", tags=["surveys"])
 def survey_out(db: Session, survey: Survey, user: User | None) -> SurveyOut:
     voted = db.scalar(select(Vote.option_id).where(Vote.survey_id == survey.id, Vote.user_id == user.id)) if user else None
     total = db.scalar(select(func.count(Vote.id)).where(Vote.survey_id == survey.id)) or 0
-    return SurveyOut.model_validate(survey).model_copy(update={"voted_option_id": voted, "votes_total": total})
+    extra = {"voted_option_id": voted, "votes_total": total}
+    idea = db.get(Initiative, survey.idea_id) if survey.idea_id else None
+    if idea and idea.status != InitiativeStatus.DELETED.value:
+        extra["topic"] = idea.topic
+        extra["photo_url"] = db.scalar(select(IdeaPhoto.url).where(IdeaPhoto.idea_id == idea.id, IdeaPhoto.kind == "problem")
+                                       .order_by(IdeaPhoto.position, IdeaPhoto.id).limit(1))
+    return SurveyOut.model_validate(survey).model_copy(update=extra)
 
 
 @router.get("/surveys", response_model=list[SurveyOut])

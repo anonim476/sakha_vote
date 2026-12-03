@@ -141,7 +141,10 @@
       canVote: !districtId || !!(auth.user && auth.user.districtId === districtId),
       options: raw.options.map(function (o) { return { id: o.id, label: o.text }; }),
       votedOptionId: raw.voted_option_id,
-      votesTotal: raw.votes_total || 0
+      votesTotal: raw.votes_total || 0,
+      ideaId: raw.idea_id || null,
+      photo: raw.photo_url || null,
+      topic: raw.topic || null
     };
   }
 

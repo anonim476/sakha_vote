@@ -376,6 +376,7 @@
             '<h1 id="sb-done-title" ' + UI.i18n(title) + '></h1>' +
             '<p class="mut t-md" id="sb-done-text" ' + UI.i18n(key, until ? { time: UI.formatTime(until) } : null) + '></p>' +
             (kind === 'sent' || key === 'submit.remoderated' ? '<p class="hint" ' + UI.i18n('submit.whatNext') + '></p>' : '') +
+            (kind !== 'draft' && window.Push && window.Push.supported ? '<p><a href="#/notifications" ' + UI.i18n('push.cta') + '></a></p>' : '') +
             '<div class="row done-actions">' +
               (until ? '<button class="btn p" type="button" id="sb-now" ' + UI.i18n('idea.sendNow') + '></button>' +
                 '<a class="btn s" href="#/edit/' + id + '" ' + UI.i18n('idea.edit') + '></a>' : '') +

@@ -1,4 +1,4 @@
-// Приложение на экране телефона (PWA) и колокольчик уведомлений в шапке.
+// Приложение на экране телефона (PWA), колокольчик уведомлений в шапке и уведомления на телефон (Web Push).
 (function () {
   // — service worker: работает только по HTTPS или на localhost —
   if ('serviceWorker' in navigator && window.isSecureContext) {
@@ -22,6 +22,66 @@
     if (!e.target.closest || !e.target.closest('#install-app') || !deferred) return;
     deferred.prompt();
     deferred.userChoice.then(function () { deferred = null; syncInstall(); });
+  });
+
+  // — уведомления на телефон: подписка браузера, ключ сервера, язык текста —
+  var pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+  function keyBytes(b64) {
+    var raw = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function lang() { return window.App ? window.App.getLang() : 'ru'; }
+  function current() {
+    if (!pushSupported) return Promise.resolve(null);
+    return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); });
+  }
+  window.Push = {
+    supported: pushSupported,
+    ios: ios, standalone: standalone,
+    // 'unsupported' | 'off-server' | 'denied' | 'on' | 'off'
+    state: function () {
+      if (!pushSupported) return Promise.resolve('unsupported');
+      return window.API.pushStatus().then(function (st) {
+        if (!st.enabled) return 'off-server';
+        if (Notification.permission === 'denied') return 'denied';
+        return current().then(function (sub) {
+          if (!sub) return 'off';
+          // сервер мог забыть подписку (выход, другой житель на этом телефоне) — напоминаем ему
+          return window.API.pushSubscribe(sub, lang()).then(function () { return 'on'; }, function () { return 'on'; });
+        });
+      }).catch(function () { return 'off-server'; });
+    },
+    enable: function () {
+      return Notification.requestPermission().then(function (perm) {
+        if (perm !== 'granted') return perm === 'denied' ? 'denied' : 'off';
+        return Promise.all([window.API.pushStatus(), navigator.serviceWorker.ready]).then(function (r) {
+          return r[1].pushManager.getSubscription().then(function (old) {
+            return old || r[1].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(r[0].public_key) });
+          });
+        }).then(function (sub) {
+          // сервер не принял подписку — отменяем и в браузере, чтобы не было «включено» без доставки
+          return window.API.pushSubscribe(sub, lang()).catch(function (err) { return sub.unsubscribe().then(function () { throw err; }); });
+        }).then(function () { return 'on'; });
+      });
+    },
+    disable: function () {
+      return current().then(function (sub) {
+        if (!sub) return 'off';
+        var endpoint = sub.endpoint;
+        return sub.unsubscribe().then(function () { return window.API.pushUnsubscribe(endpoint); }).then(function () { return 'off'; });
+      });
+    },
+    // выход из аккаунта: сервер больше не шлёт уведомления прежнего жителя на это устройство
+    forget: function (token) {
+      current().then(function (sub) { if (sub) window.API.pushUnsubscribe(sub.endpoint, token); }).catch(function () {});
+    }
+  };
+  // смена языка — уведомления приходят на новом языке
+  document.addEventListener('langchange', function () {
+    if (!pushSupported || !window.API || !window.API.isAuthed()) return;
+    current().then(function (sub) { if (sub) window.API.pushSubscribe(sub, lang()).catch(function () {}); }).catch(function () {});
   });
 
   // — колокольчик: число новых уведомлений —

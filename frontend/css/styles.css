@@ -1069,3 +1069,7 @@ html.theme-wb .submit-guide li::marker{color:#fff}
 html.theme-bw .submit-guide li::marker{color:#000}
 html.theme-wb .leaflet-control-zoom a,html.theme-bw .leaflet-control-zoom a{text-decoration:none!important}
 .map-page .tabs.map-filter{margin-top:20px}
+/* Карточка «Уведомления на телефон» */
+.push-card{margin-top:28px;display:grid;gap:12px;justify-items:start}
+.push-card h2{font-size:22px;margin:0}
+.push-card .mut{margin:0}

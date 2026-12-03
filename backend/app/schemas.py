@@ -318,3 +318,25 @@ class NotificationsOut(BaseModel):
     unread: int
     items: list[NotificationOut]
 
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=80, max_length=200, pattern=r"^[A-Za-z0-9_-]+=*$")
+    auth: str = Field(min_length=16, max_length=100, pattern=r"^[A-Za-z0-9_-]+=*$")
+
+
+class PushSubscriptionIn(BaseModel):
+    """Подписка из браузера (PushSubscription.toJSON()) и язык уведомлений."""
+
+    endpoint: str = Field(min_length=20, max_length=1000)
+    keys: PushKeys
+    lang: str = Field(default="ru", pattern="^(ru|sah)$")
+
+
+class PushEndpointIn(BaseModel):
+    endpoint: str = Field(min_length=20, max_length=1000)
+
+
+class PushStatusOut(BaseModel):
+    enabled: bool
+    public_key: str | None = None
+

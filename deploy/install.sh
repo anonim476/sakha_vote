@@ -92,6 +92,15 @@ if [ -n "$DOMAIN" ]; then
   sed -i '/^GOLOS_DOMAIN=/d' "$ENV_FILE"
   echo "GOLOS_DOMAIN=$DOMAIN" >> "$ENV_FILE"
 fi
+# уведомления на телефон (Web Push): ключ сервера создаётся один раз и дальше хранится здесь
+if ! grep -Eq '^VAPID_PRIVATE_KEY=.+' "$ENV_FILE"; then
+  sed -i '/^VAPID_PRIVATE_KEY=/d' "$ENV_FILE"
+  echo "VAPID_PRIVATE_KEY=$("$APP/venv/bin/python" -c 'import base64; from cryptography.hazmat.primitives.asymmetric import ec; k = ec.generate_private_key(ec.SECP256R1()); print(base64.urlsafe_b64encode(k.private_numbers().private_value.to_bytes(32, "big")).rstrip(b"=").decode())')" >> "$ENV_FILE"
+  echo "ключ уведомлений на телефон создан"
+fi
+# контакт для служб уведомлений: адрес сайта по HTTPS (без домена — страница проекта)
+sed -i '/^VAPID_SUBJECT=/d' "$ENV_FILE"
+if [ -n "$DOMAIN" ]; then echo "VAPID_SUBJECT=https://$DOMAIN" >> "$ENV_FILE"; else echo "VAPID_SUBJECT=https://github.com/anonim476/sakha_vote" >> "$ENV_FILE"; fi
 mkdir -p "$DATA/uploads"
 chown -R golos:golos "$DATA"
 chmod -R a+rX "$APP"

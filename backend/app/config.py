@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     yandex_cloud_api_key: str = ""
     yandex_cloud_folder: str = ""
     yandex_translate_url: str = "https://translate.api.cloud.yandex.net/translate/v2/translate"
+    # Уведомления на телефон (Web Push): ключ сервера VAPID (32 байта, base64url) и контакт для служб уведомлений.
+    # Без ключа уведомления выключены; deploy/install.sh создаёт ключ сам.
+    vapid_private_key: str = ""
+    vapid_subject: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

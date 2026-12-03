@@ -19,6 +19,8 @@
   var auth = { token: read(K_TOKEN), user: readUser() };
 
   function logout() {
+    // при выходе это устройство перестаёт получать уведомления прежнего жителя
+    if (auth.token && window.Push) window.Push.forget(auth.token);
     auth = { token: null, user: null };
     write(K_TOKEN, null);
     write(K_USER, null);
@@ -379,6 +381,15 @@
       });
     },
     readNotifications: function () { return call('POST', '/api/notifications/read'); },
+    // уведомления на телефон (Web Push)
+    pushStatus: function () { return call('GET', '/api/notifications/push'); },
+    pushSubscribe: function (sub, lang) { var j = sub.toJSON(); return call('POST', '/api/notifications/push', { endpoint: j.endpoint, keys: j.keys, lang: lang }); },
+    pushUnsubscribe: function (endpoint, token) {
+      var headers = { 'Content-Type': 'application/json' };
+      var t = token || auth.token;
+      if (t) headers.Authorization = 'Bearer ' + t;
+      return fetch(BASE + '/api/notifications/push/off', { method: 'POST', headers: headers, body: JSON.stringify({ endpoint: endpoint }) });
+    },
     // персональные данные: выгрузка своих данных и удаление аккаунта
     exportData: function () { return call('GET', '/api/auth/me/export'); },
     deleteAccount: function () { return call('DELETE', '/api/auth/me').then(function () { logout(); }); },

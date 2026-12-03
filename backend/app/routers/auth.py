@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..config import get_settings
 from ..deps import get_current_user
-from ..models import Comment, District, Initiative, InitiativeStatus, Support, User, UserRole, Vote, add_event, utcnow
+from ..models import Comment, District, Initiative, InitiativeStatus, Support, User, UserRole, Vote, add_event, utcnow, PushSubscription
 from ..schemas import DistrictIn, ProfileIn, RequestCodeIn, TokenOut, UserOut, VerifyCodeIn
 from ..security import create_access_token
 
@@ -208,6 +208,8 @@ def delete_account(user: User = Depends(get_current_user), db: Session = Depends
     for idea in db.scalars(select(Initiative).where(Initiative.author_id == user.id, Initiative.status.in_(UNPUBLISHED))):
         idea.status = InitiativeStatus.DELETED.value
         add_event(db, idea.id, "deleted", user.id)
+    # подписки на уведомления — это адреса браузеров жителя: удаляем сразу
+    db.query(PushSubscription).filter(PushSubscription.user_id == user.id).delete()
     user.phone = f"deleted:{user.id}"
     user.display_name = None
     user.district_id = None

@@ -277,6 +277,25 @@ class TextTranslation(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class PushSubscription(Base):
+    """Подписка браузера на уведомления (Web Push): куда слать и ключи шифрования; язык — для текста уведомления."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    lang: Mapped[str] = mapped_column(String(5), default="ru")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+# события идеи, о которых автору приходит уведомление на телефон (как и на сайте)
+PUSH_KINDS = ("approved", "rejected", "revision", "support_reached", "voting_started", "voting_closed",
+              "in_progress", "progress_updated", "completed", "deletion_declined", "deleted")
+
+
 class IdeaEvent(Base):
     """Публичная история идеи: создана, принята, набрала поддержку, голосование, в работе, реализована…"""
 
@@ -306,3 +325,6 @@ class BallotEvent(Base):
 
 def add_event(db, idea_id: int, kind: str, actor_id: int | None = None, comment: str | None = None, at: datetime | None = None) -> None:
     db.add(IdeaEvent(idea_id=idea_id, kind=kind, actor_id=actor_id, comment=comment, created_at=at or utcnow()))
+    if kind in PUSH_KINDS and at is None:
+        from . import push
+        push.queue(db, idea_id, kind, actor_id)

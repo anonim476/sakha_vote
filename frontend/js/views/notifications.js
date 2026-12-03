@@ -13,13 +13,39 @@
       '<p><span ' + UI.i18n(UI.hasKey('note.' + n.kind) ? 'note.' + n.kind : 'note.other') + '></span> ' + link + '</p>' + note + '</li>';
   }
 
+  // карточка «Уведомления на телефон»: включить, выключить или подсказка, почему нельзя
+  function pushCard(box) {
+    function paint(state, error) {
+      if (!box.isConnected) return;
+      if (state === 'off-server') { box.hidden = true; return; }
+      var text = state === 'on' ? 'push.on' : state === 'denied' ? 'push.denied'
+        : state === 'unsupported' ? (window.Push.ios && !window.Push.standalone ? 'push.ios' : 'push.unsupported') : 'push.lead';
+      box.hidden = false;
+      box.innerHTML = '<h2 id="push-title" ' + UI.i18n('push.title') + '></h2>' +
+        '<p class="mut" role="status" ' + UI.i18n(text) + '></p>' +
+        (error ? '<p class="error-text" role="alert" ' + UI.i18n('push.error') + '></p>' : '') +
+        (state === 'on' ? '<button class="btn s" type="button" data-push="off" ' + UI.i18n('push.disable') + '></button>'
+          : state === 'off' ? '<button class="btn p" type="button" data-push="on" ' + UI.i18n('push.enable') + '></button>' : '');
+      UI.apply(box);
+    }
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-push]');
+      if (!b) return;
+      b.disabled = true;
+      var go = b.getAttribute('data-push') === 'on' ? window.Push.enable() : window.Push.disable();
+      go.then(function (st) { paint(st); }).catch(function () { window.Push.state().then(function (st) { paint(st, true); }); });
+    });
+    window.Push.state().then(function (st) { paint(st); });
+  }
+
   Views.notifications = function (view) {
     if (!window.API.isAuthed()) { location.replace('#/login?next=' + encodeURIComponent('#/notifications')); return; }
     var alive = true;
     view.innerHTML = '<section class="notes-page"><div class="c wrap"><h1 ' + UI.i18n('note.title') + '></h1>' +
       '<div id="notes" aria-live="polite"><p class="hint" ' + UI.i18n('common.loading') + '></p></div>' +
-      '<p class="hint" style="margin-top:24px" ' + UI.i18n('note.push') + '></p></div></section>';
+      '<section class="card push-card" id="push-box" aria-labelledby="push-title" hidden></section></div></section>';
     UI.apply(view);
+    pushCard(view.querySelector('#push-box'));
     window.API.notifications(50).then(function (res) {
       if (!alive) return;
       var box = view.querySelector('#notes');

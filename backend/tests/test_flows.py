@@ -1051,3 +1051,133 @@ def test_data_export_includes_idea_place(client, login):
     client.post("/api/ideas", json={**IDEA, "lat": 62.0281, "lon": 129.7326}, headers=author)
     data = client.get("/api/auth/me/export", headers=author).json()
     assert (data["ideas"][0]["lat"], data["ideas"][0]["lon"]) == (62.0281, 129.7326)
+
+
+# — уведомления на телефон (Web Push) —
+def push_on(monkeypatch):
+    from app.config import get_settings
+    from app import push
+
+    monkeypatch.setattr(get_settings(), "vapid_private_key", push.new_private_key())
+    monkeypatch.setattr(get_settings(), "vapid_subject", "https://kuorat-kuolaha.ru")
+    sent = []
+    monkeypatch.setattr(push, "run_async", lambda job: job())  # в тестах — сразу, без потока
+    monkeypatch.setattr(push.httpx, "post", lambda url, content, headers, timeout: sent.append((url, content, headers)) or _Resp(201))
+    return sent
+
+
+class _Resp:
+    def __init__(self, code):
+        self.status_code = code
+
+
+def browser_keys():
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from app.push import _point, b64u
+    import os as _os
+    key = ec.generate_private_key(ec.SECP256R1())
+    return key, b64u(_point(key.public_key())), b64u(_os.urandom(16))
+
+
+def decrypt(body, ua_key, auth):
+    """Расшифровка aes128gcm на стороне браузера (RFC 8291) — проверка, что сервер шифрует по стандарту."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from app.push import _hkdf, _point, unb64u
+    salt, idlen = body[:16], body[20]
+    as_public = body[21:21 + idlen]
+    shared = ua_key.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), as_public))
+    ikm = _hkdf(unb64u(auth), shared, b"WebPush: info\x00" + _point(ua_key.public_key()) + as_public, 32)
+    cek = _hkdf(salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
+    nonce = _hkdf(salt, ikm, b"Content-Encoding: nonce\x00", 12)
+    plain = AESGCM(cek).decrypt(nonce, body[21 + idlen:], None)
+    assert plain.endswith(b"\x02")
+    return plain[:-1]
+
+
+def test_push_is_off_without_key(client, login):
+    assert client.get("/api/notifications/push").json() == {"enabled": False, "public_key": None}
+    author = login(RESIDENT, district_id=1)
+    _, p256dh, auth = browser_keys()
+    body = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "keys": {"p256dh": p256dh, "auth": auth}}
+    assert client.post("/api/notifications/push", json=body, headers=author).status_code == 404
+
+
+def test_push_subscription_rules(client, login, monkeypatch):
+    push_on(monkeypatch)
+    status = client.get("/api/notifications/push").json()
+    assert status["enabled"] is True and len(status["public_key"]) == 87
+    author = login(RESIDENT, district_id=1)
+    _, p256dh, auth = browser_keys()
+    keys = {"p256dh": p256dh, "auth": auth}
+    # только службы уведомлений браузеров: внутренние адреса и http не принимаются
+    for bad in ("http://fcm.googleapis.com/fcm/send/x1234567890", "https://127.0.0.1/fcm/send/x1234567890", "https://evil.example/fcm/send/x12345"):
+        assert client.post("/api/notifications/push", json={"endpoint": bad, "keys": keys}, headers=author).status_code == 422
+    # адрес подписки Chrome (служба Google) принимается; похожий чужой домен — нет
+    assert client.post("/api/notifications/push", json={"endpoint": "https://jmt17.google.com/fcm/send/chrome123", "keys": keys}, headers=author).status_code == 200
+    assert client.post("/api/notifications/push", json={"endpoint": "https://google.com.evil.example/fcm/x1234", "keys": keys}, headers=author).status_code == 422
+    client.post("/api/notifications/push/off", json={"endpoint": "https://jmt17.google.com/fcm/send/chrome123"}, headers=author)
+    ok = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc1234567", "keys": keys, "lang": "sah"}
+    assert client.post("/api/notifications/push", json=ok).status_code == 401
+    assert client.post("/api/notifications/push", json=ok, headers=author).status_code == 200
+    assert client.post("/api/notifications/push", json=ok, headers=author).status_code == 200  # повтор — та же запись
+    from app.database import SessionLocal
+    from app.models import PushSubscription
+    with SessionLocal() as db:
+        assert db.query(PushSubscription).count() == 1 and db.query(PushSubscription).first().lang == "sah"
+    assert client.post("/api/notifications/push/off", json={"endpoint": ok["endpoint"]}, headers=author).status_code == 204
+    with SessionLocal() as db:
+        assert db.query(PushSubscription).count() == 0
+
+
+def test_push_is_encrypted_signed_and_sent_on_moderator_decision(client, login, monkeypatch):
+    import json
+    sent = push_on(monkeypatch)
+    from app import push
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    ua_key, p256dh, auth = browser_keys()
+    endpoint = "https://fcm.googleapis.com/fcm/send/device-1234567"
+    client.post("/api/notifications/push", json={"endpoint": endpoint, "keys": {"p256dh": p256dh, "auth": auth}}, headers=author)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    assert sent == []  # своё действие автора — без уведомления
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    assert len(sent) == 1
+    url, body, headers = sent[0]
+    assert url == endpoint and headers["Content-Encoding"] == "aes128gcm" and headers["TTL"] == "86400"
+    message = json.loads(decrypt(body, ua_key, auth))
+    assert message["url"] == f"/#/idea/{idea_id}" and IDEA["title"] in message["body"] and "проверку" in message["body"]
+    # подпись VAPID проверяется открытым ключом сервера
+    import base64 as _b64
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+    token = headers["Authorization"].split("t=")[1].split(",")[0]
+    k = headers["Authorization"].split("k=")[1]
+    assert k == push.public_key()
+    head, claims, sig = token.split(".")
+    raw = push.unb64u(sig)
+    pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), push.unb64u(k))
+    pub.verify(encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")), f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))
+    data = json.loads(push.unb64u(claims))
+    assert data["aud"] == "https://fcm.googleapis.com" and data["sub"] == "https://kuorat-kuolaha.ru"
+
+
+def test_push_subscription_removed_when_service_says_gone_and_on_account_delete(client, login, monkeypatch):
+    push_on(monkeypatch)
+    from app import push
+    from app.database import SessionLocal
+    from app.models import PushSubscription
+    monkeypatch.setattr(push.httpx, "post", lambda url, content, headers, timeout: _Resp(410))
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    _, p256dh, auth = browser_keys()
+    client.post("/api/notifications/push", json={"endpoint": "https://updates.push.services.mozilla.com/wpush/v2/gone1", "keys": {"p256dh": p256dh, "auth": auth}}, headers=author)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    with SessionLocal() as db:
+        assert db.query(PushSubscription).count() == 0
+    client.post("/api/notifications/push", json={"endpoint": "https://fcm.googleapis.com/fcm/send/device-77777777", "keys": {"p256dh": p256dh, "auth": auth}}, headers=author)
+    assert client.delete("/api/auth/me", headers=author).status_code == 204
+    with SessionLocal() as db:
+        assert db.query(PushSubscription).count() == 0

@@ -303,7 +303,7 @@
       var now = e.target.closest ? e.target.closest('[data-send]') : null;
       if (now) {
         now.disabled = true;
-        window.API.sendIdea(Number(now.getAttribute('data-send'))).then(load).catch(function () { now.disabled = false; });
+        window.API.sendIdea(Number(now.getAttribute('data-send'))).then(function () { UI.sentNotice(); load(); }).catch(function () { now.disabled = false; });
         return;
       }
       var btn = e.target.closest ? e.target.closest('[data-support]') : null;

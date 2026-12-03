@@ -16,7 +16,7 @@
 
 <header class="hd civic-header"><div class="c">
   <a class="brand" href="#/">
-    <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
+    <img src="assets/logo-yakutsk.png" alt="Герб Якутска" data-i18n-alt="brand.logo">
     <div><div class="org" data-i18n="brand.org">Окружная администрация города Якутска</div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
   </a>
   <div class="header-panorama" aria-hidden="true"></div>
@@ -34,7 +34,8 @@
   <a class="tool" id="auth-link" href="#/login"><span class="full" data-i18n="top.guest">Вход на платформу</span><span class="short" data-i18n="top.enter">Войти</span></a>
 </div>
 </div></header>
-<div class="a11y-bar" id="a11y-panel" hidden><div class="c">
+<div class="a11y-ov" id="a11y-ov" hidden><div class="a11y-bar" id="a11y-panel" role="dialog" aria-modal="true" aria-labelledby="a11y-title"><div class="c">
+  <div class="a11y-head"><h2 id="a11y-title" data-i18n="a11y.label">Версия для слабовидящих</h2><button class="a11y-close" id="a11y-close" type="button" data-i18n-aria="dup.close" aria-label="Закрыть">×</button></div>
   <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
     <span id="a11y-fs" data-i18n="a11y.size">Размер шрифта</span>
     <button class="a11y-opt" type="button" data-fs="100" data-i18n-aria="a11y.fs100" aria-label="Обычный шрифт" style="font-size:18px">А</button>
@@ -47,8 +48,9 @@
     <button class="a11y-opt sw-bw" type="button" data-theme="bw" data-i18n-aria="a11y.themeBW" aria-label="Чёрный текст на белом">Ц</button>
     <button class="a11y-opt sw-wb" type="button" data-theme="wb" data-i18n-aria="a11y.themeWB" aria-label="Белый текст на чёрном">Ц</button>
   </div>
-  <button class="a11y-reset" type="button" data-i18n="a11y.reset">Обычная версия сайта</button>
-</div></div>
+  <div class="a11y-foot"><button class="btn p a11y-done" id="a11y-done" type="button" data-i18n="a11y.done">Готово</button>
+  <button class="a11y-reset" type="button" data-i18n="a11y.reset">Обычная версия сайта</button></div>
+</div></div></div>
 
 
 <div class="navbar"><div class="c">
@@ -119,7 +121,7 @@
       <button class="btn s install-btn" type="button" id="install-app" hidden data-i18n="pwa.install">Установить приложение</button>
       <p class="install-hint" id="install-ios" hidden data-i18n="pwa.ios">Чтобы установить приложение на iPhone или iPad: «Поделиться» → «На экран Домой».</p></div>
   </div>
-  <div class="copy"><div class="c"><span data-i18n="footer.demo">Прототип. Хакатон «Зимний 2026», трек №3</span>
+  <div class="copy"><div class="c"><span data-i18n="footer.demo">Хакатон HACK the ICE</span>
     <span class="photo-credit"><span data-i18n="footer.photo">Фото на главной:</span> <a href="https://commons.wikimedia.org/wiki/File:%D0%AF%D0%BA%D1%83%D1%82%D1%81%D0%BA._%D0%9F%D0%B0%D0%BD%D0%BE%D1%80%D0%B0%D0%BC%D0%B0_%D0%AF%D0%BA%D1%83%D1%82%D1%81%D0%BA%D0%B0._25.10.2025.jpg" target="_blank" rel="noopener">SmallSonMarex, Wikimedia Commons, CC0</a></span></div></div>
 </footer>
 

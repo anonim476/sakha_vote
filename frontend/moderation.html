@@ -13,7 +13,8 @@
 
 
 
-<div class="a11y-bar" id="a11y-panel" hidden><div class="c">
+<div class="a11y-ov" id="a11y-ov" hidden><div class="a11y-bar" id="a11y-panel" role="dialog" aria-modal="true" aria-labelledby="a11y-title"><div class="c">
+  <div class="a11y-head"><h2 id="a11y-title">Версия для слабовидящих</h2><button class="a11y-close" id="a11y-close" type="button" aria-label="Закрыть">×</button></div>
   <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
     <span id="a11y-fs">Размер шрифта</span>
     <button class="a11y-opt" type="button" data-fs="100" aria-label="Обычный шрифт" style="font-size:18px">А</button>
@@ -26,8 +27,9 @@
     <button class="a11y-opt sw-bw" type="button" data-theme="bw" aria-label="Чёрный текст на белом">Ц</button>
     <button class="a11y-opt sw-wb" type="button" data-theme="wb" aria-label="Белый текст на чёрном">Ц</button>
   </div>
-  <button class="a11y-reset" type="button">Обычная версия сайта</button>
-</div></div>
+  <div class="a11y-foot"><button class="btn p a11y-done" id="a11y-done" type="button">Готово</button>
+  <button class="a11y-reset" type="button">Обычная версия сайта</button></div>
+</div></div></div>
 
 <header class="hd civic-header"><div class="c">
   <a class="brand" href="index.html">

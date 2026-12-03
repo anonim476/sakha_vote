@@ -237,6 +237,7 @@
                 UI.i18n(closed ? 'poll.closed' : 'vote.badge') + '></span></div>' +
               '<h1 style="font-size:28px;margin-top:16px">' + UI.esc(survey.question) + '</h1>' +
               (survey.description ? '<p class="mut t-md" style="margin-top:12px">' + UI.esc(survey.description) + '</p>' : '') +
+              (survey.translated ? '<p class="hint mt-note" style="margin-top:8px" lang="sah" title="' + UI.esc(survey.questionOrig) + '" ' + UI.i18n('mt.note') + '></p>' : '') +
               '<p class="mut t-sm" style="margin-top:16px">' +
                 untilText(survey) + '</p>' +
               (survey.ideaId ? '<p style="margin-top:12px"><a href="#/idea/' + survey.ideaId + '" ' + UI.i18n('poll.idea') + '></a></p>' : '') +

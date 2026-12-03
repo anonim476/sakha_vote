@@ -84,16 +84,20 @@
     return out;
   };
 
-  // — даты (месяцы по-русски: саха-локаль в браузерах не гарантирована) —
+  // — даты: по-русски «3 декабря 2026», на саха «2026 с. ахсынньы 3 күнэ» (своя таблица: саха-локаль в браузерах не гарантирована) —
   var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var MONTHS_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+  var MONTHS_SAH = ['тохсунньу', 'олунньу', 'кулун тутар', 'муус устар', 'ыам ыйа', 'бэс ыйа', 'от ыйа', 'атырдьах ыйа', 'балаҕан ыйа', 'алтынньы', 'сэтинньи', 'ахсынньы'];
+  function sakha() { return !!window.App && window.App.getLang() === 'sah'; }
   UI.formatDate = function (iso) {
     if (!iso) return '';
     if (/^\d{4}-\d{2}$/.test(iso)) {
-      return MONTHS_NOM[parseInt(iso.slice(5), 10) - 1] + ' ' + iso.slice(0, 4);
+      var m = parseInt(iso.slice(5), 10) - 1;
+      return sakha() ? iso.slice(0, 4) + ' с. ' + MONTHS_SAH[m] : MONTHS_NOM[m] + ' ' + iso.slice(0, 4);
     }
     var d = new Date(String(iso).slice(0, 10) + 'T00:00:00');
     if (isNaN(d.getTime())) return String(iso);
+    if (sakha()) return d.getFullYear() + ' с. ' + MONTHS_SAH[d.getMonth()] + ' ' + d.getDate() + ' күнэ';
     return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
   };
 
@@ -160,6 +164,11 @@
     var firstBtn = bar.querySelector('button');
     if (firstBtn) firstBtn.focus();
     return close;
+  };
+
+  // Идея ушла модератору: заметное подтверждение, чтобы было видно, что отправка сработала.
+  UI.sentNotice = function () {
+    UI.modal({ title: UI.t('submit.sentTitle'), text: UI.t('submit.sentNotice'), actions: [{ label: UI.t('submit.ok'), primary: true }] });
   };
 
   // Шапка: «Вход на платформу» превращается в номер вошедшего пользователя.

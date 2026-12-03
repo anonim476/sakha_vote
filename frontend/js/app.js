@@ -3,6 +3,7 @@
 //
 // Разметка:  data-i18n="ключ"        — текст элемента
 //            data-i18n-aria="ключ"   — aria-label
+//            data-i18n-alt="ключ"    — alt картинки
 //            data-i18n-params='{"n":87,"max":150}' — подстановка {n}, {max};
 //                                      значение "@ключ" берётся как перевод по ключу
 // Экраны, отрисованные из JS, вызывают App.apply(корень) после вставки разметки.
@@ -55,6 +56,8 @@
     for (i = 0; i < list.length; i++) { el = list[i]; el.textContent = t(el.getAttribute('data-i18n'), paramsOf(el)); }
     list = root.querySelectorAll('[data-i18n-aria]');
     for (i = 0; i < list.length; i++) { el = list[i]; el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'), paramsOf(el))); }
+    list = root.querySelectorAll('[data-i18n-alt]');
+    for (i = 0; i < list.length; i++) { el = list[i]; el.setAttribute('alt', t(el.getAttribute('data-i18n-alt'))); }
   }
 
   function applyLang(next) {
@@ -93,35 +96,47 @@
     store.set('theme', view.theme);
   }
 
-  // панель — выпадающая под кнопкой, а не отдельная полоса: сверху остаются два слоя (шапка и меню)
-  if (a11yBtn && a11yPanel) a11yBtn.insertAdjacentElement('afterend', a11yPanel);
+  // панель — модальное окно по центру экрана: затемнение, крестик, Esc, фокус не уходит из окна
+  var a11yOv = document.getElementById('a11y-ov');
+  if (a11yOv) document.body.appendChild(a11yOv);
+  var a11yBehind = [];
 
   function togglePanel(open) {
-    if (!a11yPanel || !a11yBtn) return;
-    a11yPanel.hidden = !open;
+    if (!a11yOv || !a11yBtn) return;
+    if (open === !a11yOv.hidden) return;
+    a11yOv.hidden = !open;
     root.classList.toggle('a11y-active', open);
     a11yBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      a11yBehind = [].slice.call(document.body.children).filter(function (n) { return n !== a11yOv && !n.inert; });
+      a11yBehind.forEach(function (n) { n.inert = true; });
+      var first = a11yPanel.querySelector('[aria-pressed=true]') || a11yPanel.querySelector('button');
+      if (first) first.focus();
+    } else {
+      a11yBehind.forEach(function (n) { n.inert = false; });
+      a11yBehind = [];
+      a11yBtn.focus();
+    }
   }
 
-  if (a11yBtn) a11yBtn.addEventListener('click', function () {
-    var open = a11yPanel.hidden;
-    togglePanel(open);
-    if (open) { var first = a11yPanel.querySelector('[aria-pressed=true]') || a11yPanel.querySelector('button'); if (first) first.focus(); }
-  });
-  // закрыть по Esc и по щелчку мимо панели
+  if (a11yBtn) a11yBtn.addEventListener('click', function () { togglePanel(a11yOv.hidden); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && a11yPanel && !a11yPanel.hidden) { togglePanel(false); a11yBtn.focus(); }
+    if (!a11yOv || a11yOv.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); togglePanel(false); return; }
+    if (e.key !== 'Tab') return;
+    var f = [].slice.call(a11yPanel.querySelectorAll('button')).filter(function (n) { return n.offsetParent !== null; });
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   });
-  document.addEventListener('click', function (e) {
-    if (!a11yPanel || a11yPanel.hidden) return;
-    if (!a11yPanel.contains(e.target) && !a11yBtn.contains(e.target)) togglePanel(false);
-  });
+  if (a11yOv) a11yOv.addEventListener('mousedown', function (e) { if (e.target === a11yOv) togglePanel(false); });
   if (a11yPanel) a11yPanel.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
+    if (b.id === 'a11y-close' || b.id === 'a11y-done') { togglePanel(false); return; }
     if (b.hasAttribute('data-fs')) view.fs = b.getAttribute('data-fs');
     else if (b.hasAttribute('data-theme')) view.theme = b.getAttribute('data-theme');
-    else if (b.classList.contains('a11y-reset')) { view = { fs: '100', theme: '' }; togglePanel(false); a11yBtn.focus(); }
+    else if (b.classList.contains('a11y-reset')) { view = { fs: '100', theme: '' }; applyView(); togglePanel(false); return; }
     applyView();
   });
 

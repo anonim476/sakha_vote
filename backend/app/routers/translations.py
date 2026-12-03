@@ -1,4 +1,4 @@
-"""Машинный перевод опубликованных идей между русским и языком саха через Яндекс Переводчик.
+"""Машинный перевод опубликованных идей и голосований между русским и языком саха через Яндекс Переводчик.
 
 Ключ хранится только на сервере (YANDEX_CLOUD_API_KEY), браузер его не видит. Переводы кэшируются в базе:
 одну идею переводим один раз и заново — только если автор изменил текст. Текст, который уже на нужном языке,
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import Initiative, IdeaTranslation
+from ..models import Initiative, IdeaTranslation, Survey, SurveyStatus, TextTranslation
 from .ideas import PUBLIC_STATUSES
 
 router = APIRouter(prefix="/api/translations", tags=["translations"])
@@ -38,6 +38,8 @@ class TranslatedIdea(BaseModel):
     title: str
     description: str
     translated: bool
+    # комментарий о результате («Было — Стало»): переводится отдельно, через кэш коротких текстов
+    result_comment: str | None = None
 
 
 class TranslateOut(BaseModel):
@@ -178,4 +180,79 @@ def translate_ideas(payload: TranslateIn, db: Session = Depends(get_db)):
             for idea in todo:
                 result[idea.id] = TranslatedIdea(id=idea.id, title=idea.title, description=idea.description, translated=False)
 
+    comments = [i.result_comment for i in ideas.values() if i.result_comment]
+    if comments:
+        done = translate_texts(db, comments, payload.lang) or {}
+        for idea_id, item in result.items():
+            text = ideas[idea_id].result_comment
+            if text and text in done:
+                item.result_comment = done[text]
+                item.translated = True
     return TranslateOut(items=[result[i] for i in ids if i in result])
+
+
+class TranslatedOption(BaseModel):
+    id: int
+    text: str
+
+
+class TranslatedSurvey(BaseModel):
+    id: int
+    title: str
+    options: list[TranslatedOption]
+    translated: bool
+
+
+class SurveysOut(BaseModel):
+    items: list[TranslatedSurvey]
+
+
+def text_hash(text: str, lang: str) -> str:
+    return hashlib.sha256((lang + "|" + text).encode()).hexdigest()
+
+
+def translate_texts(db: Session, texts: list[str], lang: str) -> dict[str, str] | None:
+    """Перевести набор строк через кэш text_translations; None — Яндекс недоступен."""
+    need = list(dict.fromkeys(t for t in texts if needs_translation(t, lang)))
+    if not need:
+        return {}
+    hashes = {t: text_hash(t, lang) for t in need}
+    rows = db.scalars(select(TextTranslation).where(TextTranslation.lang == lang, TextTranslation.source_hash.in_(list(hashes.values()))))
+    by_hash = {r.source_hash: r.text for r in rows}
+    out = {t: by_hash[h] for t, h in hashes.items() if h in by_hash}
+    missing = [t for t in need if t not in out]
+    if missing:
+        try:
+            fresh = yandex_translate(missing, lang)
+        except TranslateError as exc:
+            logger.warning("Survey translation failed: %s", exc)
+            return out or None
+        for src, dst in zip(missing, fresh):
+            out[src] = dst
+            db.add(TextTranslation(lang=lang, source_hash=hashes[src], text=dst))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+    return out
+
+
+@router.post("/surveys", response_model=SurveysOut)
+def translate_surveys(payload: TranslateIn, db: Session = Depends(get_db)):
+    """Вопрос и варианты ответа голосования на нужном языке (идеи переводит POST /api/translations)."""
+    if not enabled():
+        raise HTTPException(status_code=404, detail="Translation is not configured")
+    ids = list(dict.fromkeys(payload.ids))
+    public = (SurveyStatus.ACTIVE.value, SurveyStatus.CLOSED.value)
+    surveys = {s.id: s for s in db.scalars(select(Survey).where(Survey.id.in_(ids), Survey.status.in_(public)))}
+    texts = [t for s in surveys.values() for t in [s.title, *(o.text for o in s.options)]]
+    done = translate_texts(db, texts, payload.lang) or {}
+    items = []
+    for sid in ids:
+        s = surveys.get(sid)
+        if s is None:
+            continue
+        options = [TranslatedOption(id=o.id, text=done.get(o.text, o.text)) for o in s.options]
+        was = s.title in done or any(o.text in done for o in s.options)
+        items.append(TranslatedSurvey(id=s.id, title=done.get(s.title, s.title), options=options, translated=was))
+    return SurveysOut(items=items)

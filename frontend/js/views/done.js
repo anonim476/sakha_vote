@@ -17,7 +17,23 @@
     }
     page('<p class="hint" role="status" ' + UI.i18n('common.loading') + '></p>');
 
+    var lang = window.App ? window.App.getLang() : 'ru';
     window.API.ideas({ status: 'done' }).then(function (list) {
+      // на саха — машинный перевод названия, описания и комментария о результате
+      return window.API.translateIdeas(list, lang).then(function (map) {
+        var any = false;
+        list.forEach(function (idea) {
+          var t = map[idea.id];
+          if (!t || !t.translated) return;
+          any = true;
+          idea.title = t.title;
+          idea.description = t.description;
+          if (t.result_comment) idea.resultComment = t.result_comment;
+        });
+        list.translated = any;
+        return list;
+      });
+    }).then(function (list) {
       if (!list.length) { page('<p class="hint" ' + UI.i18n('ba.empty') + '></p>'); return; }
       page('<div style="display:grid;gap:24px">' + list.map(function (idea) {
         return '<article class="card" style="display:grid;gap:12px">' +
@@ -29,7 +45,7 @@
                 (idea.resultComment ? '<p class="mut t-md">' + UI.esc(idea.resultComment) + '</p>' : '') + '</div>' +
             '</div>' +
           '</article>';
-      }).join('') + '</div>');
+      }).join('') + '</div>' + (list.translated ? '<p class="hint mt-note" style="margin-top:16px" ' + UI.i18n('mt.note') + '></p>' : ''));
     }).catch(function () {
       page('<div class="alert err" role="alert"><span ' + UI.i18n('common.error') + '></span></div>');
     });

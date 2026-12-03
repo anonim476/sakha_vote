@@ -965,3 +965,35 @@ def test_survey_shows_first_idea_photo_and_topic(client, login):
     if plain.status_code in (200, 201):
         got = client.get(f"/api/surveys/{plain.json()['id']}").json()
         assert got["photo_url"] is None and got["topic"] is None
+
+
+def test_surveys_are_translated_and_cached_per_text(client, login, monkeypatch):
+    fake = FakeYandex()
+    enable_translation(monkeypatch, fake)
+    admin = login(ADMIN, district_id=1)
+    survey = client.post("/api/admin/surveys", headers=admin, json={
+        "title": "Ставить ли фонари?", "scope": "city", "options": [{"text": "Да"}, {"text": "Нет"}],
+        "starts_at": "2020-01-01T00:00:00+09:00", "ends_at": "2999-01-01T00:00:00+09:00",
+    })
+    assert survey.status_code in (200, 201), survey.text
+    sid = survey.json()["id"]
+    res = client.post("/api/translations/surveys", json={"ids": [sid], "lang": "sah"}).json()["items"][0]
+    assert res["translated"] is True and res["title"] == "[sah] Ставить ли фонари?"
+    assert [o["text"] for o in res["options"]] == ["[sah] Да", "[sah] Нет"]
+    calls = len(fake.calls)
+    again = client.post("/api/translations/surveys", json={"ids": [sid], "lang": "sah"}).json()["items"][0]
+    assert again == res and len(fake.calls) == calls
+
+
+def test_result_comment_of_done_idea_is_translated(client, login, monkeypatch):
+    fake = FakeYandex()
+    enable_translation(monkeypatch, fake)
+    admin, _, idea_id = approved_idea(client, login)
+    from app.database import SessionLocal
+    from app.models import Initiative
+    with SessionLocal() as db:
+        idea = db.get(Initiative, idea_id)
+        idea.result_comment = "Фонари поставили"
+        db.commit()
+    item = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
+    assert item["result_comment"] == "[sah] Фонари поставили"

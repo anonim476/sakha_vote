@@ -33,11 +33,15 @@
         if (pick.length < 3 && !seen[e.districtId]) { seen[e.districtId] = 1; pick.push(e); }
       });
       // на главной — три заголовка; полные карточки новостей — в разделе «Новости»
-      news.innerHTML = '<ul class="news-mini">' + pick.map(function (e) {
-        return '<li><a href="' + UI.esc(e.n.url) + '" target="_blank" rel="noopener">' + UI.esc(e.n.title) + '</a>' +
-          '<span class="hint"><span data-i18n="dist.' + UI.esc(e.districtId) + '"></span> · ' + UI.esc(UI.formatDate(e.n.date)) + '</span></li>';
-      }).join('') + '</ul>';
-
+      var showNews = function () {
+        news.innerHTML = '<ul class="news-mini">' + pick.map(function (e) {
+          return '<li><a href="' + UI.esc(e.n.url) + '" target="_blank" rel="noopener">' + UI.esc(window.News.local(e.n, 'title')) + '</a>' +
+            '<span class="hint"><span data-i18n="dist.' + UI.esc(e.districtId) + '"></span> · ' + UI.esc(UI.formatDate(e.n.date)) + '</span></li>';
+        }).join('') + '</ul>';
+        UI.apply(news);
+      };
+      showNews();
+      document.addEventListener('langchange', showNews);
 
       set(root, 'st-d', all.length);
       set(root, 'st-n', list.length);
@@ -64,6 +68,7 @@
       return function () {
         alive = false;
         document.removeEventListener('langchange', showPoll);
+        document.removeEventListener('langchange', showNews);
         cleanupFeed();
       };
     }

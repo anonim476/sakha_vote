@@ -287,25 +287,41 @@
         : kind === 'sent' ? (until ? 'submit.sentWindow' : 'submit.sent')
         : mode === 'published' && res && res.status === 'moderation' ? 'submit.remoderated'
         : mode === 'window' ? 'submit.saved' : 'submit.savedGeneric';
+      var title = kind === 'draft' ? 'submit.draftTitle' : kind === 'sent' ? (until ? 'submit.sentWindowTitle' : 'submit.sentTitle')
+        : key === 'submit.remoderated' ? 'submit.sentTitle' : 'submit.savedTitle';
       view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap">' +
-          '<div class="alert" role="status" ' + UI.i18n(key, until ? { time: UI.formatTime(until) } : null) + '></div>' +
-          '<div class="row" style="gap:12px;margin-bottom:12px">' +
-            (until ? '<a class="btn s" href="#/edit/' + id + '" ' + UI.i18n('idea.edit') + '></a>' +
-              '<button class="btn s" type="button" id="sb-now" ' + UI.i18n('idea.sendNow') + '></button>' : '') +
-            '<a class="btn s" href="#/profile" ' + UI.i18n('my.title') + '></a>' +
+          '<div class="card done-card" role="status">' +
+            '<span class="done-ico" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' +
+            '<h1 id="sb-done-title" ' + UI.i18n(title) + '></h1>' +
+            '<p class="mut t-md" id="sb-done-text" ' + UI.i18n(key, until ? { time: UI.formatTime(until) } : null) + '></p>' +
+            (kind === 'sent' || key === 'submit.remoderated' ? '<p class="hint" ' + UI.i18n('submit.whatNext') + '></p>' : '') +
+            '<div class="row done-actions">' +
+              (until ? '<button class="btn p" type="button" id="sb-now" ' + UI.i18n('idea.sendNow') + '></button>' +
+                '<a class="btn s" href="#/edit/' + id + '" ' + UI.i18n('idea.edit') + '></a>' : '') +
+              '<a class="btn s" href="#/profile" ' + UI.i18n('my.title') + '></a>' +
+              '<a class="btn s" href="#/ideas" ' + UI.i18n('result.toIdeas') + '></a>' +
+            '</div>' +
           '</div>' +
-          '<a class="btn p main blk" href="#/ideas" ' + UI.i18n('result.toIdeas') + '></a>' +
         '</div></section>';
       UI.apply(view);
+      window.scrollTo(0, 0);
+      var head = view.querySelector('#sb-done-title');
+      head.setAttribute('tabindex', '-1');
+      try { head.focus({ preventScroll: true }); } catch (e) {}
       var now = view.querySelector('#sb-now');
       if (now) now.addEventListener('click', function () {
         now.disabled = true;
         window.API.sendIdea(id).then(function () {
-          view.querySelector('.alert').setAttribute('data-i18n', 'submit.sentNow');
-          UI.apply(view);
+          head.setAttribute('data-i18n', 'submit.sentTitle');
+          view.querySelector('#sb-done-text').setAttribute('data-i18n', 'submit.sentNow');
+          var edit = view.querySelector('a[href^="#/edit/"]');
+          if (edit) edit.remove();
           now.remove();
+          UI.apply(view);
+          UI.sentNotice();
         }).catch(function () { now.disabled = false; });
       });
+      if (kind === 'sent' && !until) UI.sentNotice();
     }
 
     form.addEventListener('submit', function (e) { e.preventDefault(); act(buttons[0].getAttribute('data-act')); });

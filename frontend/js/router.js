@@ -76,12 +76,12 @@
   document.addEventListener('touchstart',function(e){
     if(!mobile.matches || e.touches.length!==1){start=null;return;}
     var t=e.touches[0], opened=nav.classList.contains('open');
-    start=(opened || t.clientX<=28) ? {x:t.clientX,y:t.clientY,opened:opened}:null;
+    start=(opened || t.clientX>=window.innerWidth-28) ? {x:t.clientX,y:t.clientY,opened:opened}:null;
   },{passive:true});
   document.addEventListener('touchcancel',function(){start=null;},{passive:true});
   document.addEventListener('touchend',function(e){
     if(!start)return;var t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
-    if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*1.6){if(!start.opened && dx>0)setMenu(true);else if(start.opened && dx<0)setMenu(false,true);}
+    if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*1.6){if(!start.opened && dx<0)setMenu(true);else if(start.opened && dx>0)setMenu(false,true);}
     start=null;
   },{passive:true});
 
@@ -90,7 +90,7 @@
     news: 'nav.news', submit: 'submit.title', beforeAfter: 'nav.beforeAfter', privacy: 'privacy.title', notifications: 'note.title' };
   var currentTitle = null;
   function updateTitle() {
-    var site = UI.t('brand.title') + ' — Якутск';
+    var site = UI.t('brand.title') + ' — ' + UI.t('brand.city');
     document.title = currentTitle ? UI.t(currentTitle) + ' — ' + site : site;
   }
   document.addEventListener('langchange', updateTitle);
@@ -107,7 +107,18 @@
     }
   }
 
-  function render() {
+  // экраны без своего обработчика смены языка перерисовываются целиком: даты и подписи из JS тоже переводятся
+  var RELANG = { news: 1, votes: 1, vote: 1, results: 1, beforeAfter: 1, privacy: 1, notifications: 1 };
+  var currentName = null;
+  document.addEventListener('langchange', function () {
+    if (!RELANG[currentName]) return;
+    var y = window.scrollY;
+    render(true);
+    window.scrollTo(0, y);
+  });
+
+  function render(soft) {
+    soft = soft === true;
     // ссылка «Перейти к содержимому» — не маршрут
     if (location.hash === '#main' && !firstRender) return;
     var raw = location.hash.replace(/^#/, '') || '/';
@@ -137,7 +148,11 @@
     }
     cleanup = null;
 
-    view.innerHTML = '';
+    // новый контейнер на каждый экран: обработчики прошлого экрана (view.addEventListener) не копятся,
+    // иначе один щелчок «Поддержать» уходил двумя запросами и второй отвечал «вы уже поддержали»
+    var fresh = view.cloneNode(false);
+    view.parentNode.replaceChild(fresh, view);
+    view = fresh;
     view.dataset.page = path === '/profile' ? 'profile' : match.name;
     if (match.name === 'home') {
       view.appendChild(home);
@@ -151,15 +166,16 @@
       cleanup = fn(view, { params: params, args: args, path: path }) || null;
     }
 
+    currentName = match.name;
     currentTitle = path === '/profile' ? 'nav.profile' : TITLES[match.name] || null;
     updateTitle();
     setMenu(false);
 
     UI.syncHeader();
     updateNav(match.name === 'home' ? '/' : path);
-    window.scrollTo(0, 0);
+    if (!soft) window.scrollTo(0, 0);
 
-    if (!firstRender) {
+    if (!firstRender && !soft) {
       var h = view.querySelector('h1') || document.getElementById('main');
       h.setAttribute('tabindex', '-1');
       try { h.focus({ preventScroll: true }); } catch (e) {}

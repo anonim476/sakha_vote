@@ -90,7 +90,7 @@
       }
       btn.disabled = true;
       var request = act === 'submit' ? window.API.submitIdea(id) : window.API.sendIdea(id);
-      request.then(load).catch(function (err) { btn.disabled = false; problem(row, err); });
+      request.then(function () { UI.sentNotice(); return load(); }).catch(function (err) { btn.disabled = false; problem(row, err); });
     });
     box.addEventListener('submit', function (e) {
       e.preventDefault();

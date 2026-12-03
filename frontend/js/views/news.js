@@ -1,5 +1,5 @@
 // Новости по округам: данные из js/news-data.js (window.NEWS_DATA), 15 округов из MOCK_DATA.
-// Заголовки новостей — контент (ru), подписи интерфейса — через словарь.
+// Заголовки и тексты новостей — на русском и саха (news-data.js), подписи интерфейса — через словарь.
 (function () {
   var Views = window.Views = window.Views || {};
   var News = window.News = {};
@@ -41,6 +41,11 @@
     out.sort(function (a, b) { return sortKey(b.n.date) < sortKey(a.n.date) ? -1 : 1; });
     return out;
   };
+  // заголовок и текст на языке интерфейса (перевод на саха лежит рядом: title_sah, text_sah)
+  News.local = function (n, field) {
+    var lang = window.App ? window.App.getLang() : 'ru';
+    return (lang !== 'ru' && n[field + '_' + lang]) || n[field];
+  };
   News.count = function (id) { return ((window.NEWS_DATA || {})[id] || []).length; };
 
   News.cardHtml = function (e) {
@@ -49,7 +54,7 @@
       '<img class="thumb" src="assets/news/' + (g.replace('g-', '') || 'cities') + '.svg" alt="" loading="lazy">' +
       '<div class="nhead ' + g + '"><span class="dn" data-i18n="dist.' + UI.esc(e.districtId) + '"></span>' +
         '<time datetime="' + UI.esc(n.date) + '">' + UI.esc(UI.formatDate(n.date)) + '</time></div>' +
-      '<div class="nbody"><h3>' + UI.esc(n.title) + '</h3><p>' + UI.esc(n.text) + '</p>' +
+      '<div class="nbody"><h3>' + UI.esc(News.local(n, 'title')) + '</h3><p>' + UI.esc(News.local(n, 'text')) + '</p>' +
         '<div class="nfoot"><span class="src"><span data-i18n="news.source"></span>: ' + UI.esc(n.source) + '</span>' +
           '<a href="' + UI.esc(n.url) + '" target="_blank" rel="noopener" data-i18n="news.read"></a></div>' +
       '</div></article>';

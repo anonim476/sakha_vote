@@ -73,7 +73,7 @@
       (idea.deadline ? '<div><dt ' + UI.i18n('idea.deadline') + '></dt><dd>' + UI.esc(UI.formatDate(idea.deadline)) + '</dd></div>' : '');
     return '<section class="idea-result"><h2 class="idea-sub" ' + UI.i18n('ba.after') + '></h2>' +
       (facts ? '<dl class="facts">' + facts + '</dl>' : '') +
-      (idea.resultComment ? '<p>' + UI.esc(idea.resultComment) + '</p>' : '') +
+      (idea.resultComment ? '<p id="idea-result">' + UI.esc(idea.resultComment) + '</p>' : '') +
       gallery(idea.resultPhotos, null, UI.t('ba.after')) + '</section>';
   }
 
@@ -121,13 +121,15 @@
         if (!alive || current !== idea || !t || !t.translated) return;
         var note = view.querySelector('#idea-mt');
         if (!note) return;
-        var parts = { orig: [idea.title, idea.description], tr: [t.title, t.description] };
+        var parts = { orig: [idea.title, idea.description, idea.resultComment], tr: [t.title, t.description, t.result_comment || idea.resultComment] };
         var showing = 'tr';
         function show(which) {
           showing = which;
           var h = view.querySelector('#idea-title'), d = view.querySelector('#idea-text');
           h.textContent = parts[which][0];
           d.textContent = parts[which][1];
+          var r = view.querySelector('#idea-result');
+          if (r && parts[which][2]) r.textContent = parts[which][2];
           // язык текста — для экранного диктора
           if (which === 'tr') { h.lang = lang; d.lang = lang; } else { h.removeAttribute('lang'); d.removeAttribute('lang'); }
           var btn = note.querySelector('[data-mt]');

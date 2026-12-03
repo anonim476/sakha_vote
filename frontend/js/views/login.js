@@ -144,17 +144,17 @@
           'aria-label="' + UI.esc(UI.t('code.digit', { n: i + 1 })) + '" ' +
           'data-i="' + i + '" value="' + UI.esc(state.digits[i] || '') + '">';
       }
-      return '<form class="card" novalidate>' +
+      return '<form class="card code-form" novalidate>' +
           '<h1 style="font-size:30px" ' + UI.i18n('code.title') + '></h1>' +
           '<p class="mut" style="margin-top:12px">' + UI.esc(UI.t('code.sentTo')) +
             ' <span class="fw">' + UI.esc(UI.formatPhone(state.phone)) + '</span></p>' +
           '<div class="otp" role="group" ' + UI.i18nAria('code.title') + '>' + cells + '</div>' +
           '<p class="error-text" role="alert" ' + UI.i18n('code.wrong') + (state.error === 'code' ? '' : ' hidden') + '></p>' +
-          '<button class="btn p main blk" type="submit" ' + UI.i18n('code.confirm') + '></button>' +
-          '<div class="row" style="justify-content:space-between;margin-top:16px">' +
-            '<button class="btn s" type="button" id="lg-resend"' + (state.count > 0 ? ' disabled' : '') + '>' +
-              UI.esc(state.count > 0 ? UI.t('code.resend', { s: state.count }) : UI.t('login.getCode')) + '</button>' +
-            '<button class="btn s" type="button" id="lg-change" ' + UI.i18n('code.change') + '></button>' +
+          '<div class="code-actions">' +
+            '<button class="btn p code-confirm" type="submit" ' + UI.i18n('code.confirm') + '></button>' +
+            '<button class="btn s code-resend" type="button" id="lg-resend"' + (state.count > 0 ? ' disabled' : '') + '>' +
+              UI.esc(state.count > 0 ? UI.t('code.resend', { s: state.count }) : UI.t('code.resendNow')) + '</button>' +
+            '<button class="link-btn" type="button" id="lg-change" ' + UI.i18n('code.change') + '></button>' +
           '</div>' +
           '<div class="note" style="margin-top:16px"><span class="t-sm" ' + UI.i18n('login.demo') + '></span></div>' +
         '</form>';
@@ -507,7 +507,7 @@
         var btn = view.querySelector('#lg-resend');
         if (btn) {
           btn.disabled = state.count > 0;
-          btn.textContent = state.count > 0 ? UI.t('code.resend', { s: state.count }) : UI.t('login.getCode');
+          btn.textContent = state.count > 0 ? UI.t('code.resend', { s: state.count }) : UI.t('code.resendNow');
         }
       }, 1000);
     }

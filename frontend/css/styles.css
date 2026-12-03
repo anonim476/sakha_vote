@@ -960,3 +960,52 @@ html.fs-150 .dmap-grid{grid-template-columns:1fr}
 .poll-cover img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
 .poll-cover img.is-photo{object-fit:cover}
 @media(max-width:600px){.survey-card{grid-template-columns:96px minmax(0,1fr)}}
+
+/* Мобильное меню: кнопка и панель справа, «Профиль» первым, у каждого пункта свой значок. */
+@media(max-width:800px){
+ .navbar .c{display:flex;justify-content:flex-end}
+ .menu-btn{width:auto;margin-left:auto;flex-direction:row-reverse;padding:0 4px 0 12px}
+ .navbar .nav,.navbar .nav.open{inset:0 0 0 auto;transform:translateX(100%);box-shadow:-8px 0 32px #0003}
+ .navbar .nav.open{transform:translateX(0)}
+ .navbar .nav .drawer-head{order:-2}
+ .navbar .nav a[href='#/profile']{order:-1}
+ .navbar .nav a[href='#/']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M4 10l8-7 8 7v11h-6v-7h-4v7H4z'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/ideas']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/votes']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M4 4h16v16H4zM8 12l3 3 5-6'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/news']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/results']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M4 20h16M7 20v-8M12 20V5M17 20v-5'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/before-after']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3 6h18v12H3zM12 4v16M7 10l-2 2 2 2M17 10l2 2-2 2'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='#/profile']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 21c0-4 3.6-6 8-6s8 2 8 6'/%3E%3C/svg%3E")}
+ .navbar .nav a[href='moderation.html']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4'/%3E%3C/svg%3E")}
+}
+
+/* Ввод кода из СМС: компактная кнопка «Подтвердить», повторная отправка по центру. */
+.code-actions{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px}
+.code-confirm{min-width:220px;padding:0 40px}
+.code-resend{min-width:220px}
+@media(max-width:480px){.code-resend{width:100%;min-width:0}}
+.code-form .otp{justify-content:center}.code-form .error-text{text-align:center}
+
+/* «Версия для слабовидящих» — модальное окно. */
+.a11y-ov{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.6);overflow-y:auto}
+.a11y-ov[hidden]{display:none}
+.a11y-ov .a11y-bar{position:static;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;background:#fff;border:0;border-radius:16px;box-shadow:0 16px 48px rgba(15,23,42,.35)}
+.a11y-ov .a11y-bar .c{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:none;margin:0;padding:0}
+.a11y-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.a11y-head h2{font-size:24px;margin:0}
+.a11y-close{min-width:var(--tap);min-height:var(--tap);border:0;background:none;color:var(--ink);font-size:32px;line-height:1;cursor:pointer;border-radius:10px}
+.a11y-close:hover{background:#e9edfa}
+.a11y-ov .a11y-group>span{min-width:150px}
+.a11y-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-top:4px}
+.a11y-ov .a11y-reset{padding:0}
+@media(max-width:600px){.a11y-ov .a11y-group>span{min-width:0;width:100%}.a11y-ov .a11y-bar{padding:18px}}
+html.theme-wb .a11y-ov .a11y-bar{background:#000!important;border:2px solid #fff}
+html.theme-bw .a11y-ov .a11y-bar{border:2px solid #000}
+
+/* Подтверждение после отправки идеи. */
+.done-card{max-width:720px;display:grid;justify-items:start;gap:12px;padding:32px}
+.done-ico{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:#e3f4e8;color:#1f7a3d}
+.done-card h1{font-size:30px;margin:4px 0 0}
+.done-card .done-actions{gap:12px;margin-top:8px;flex-wrap:wrap}
+html.theme-bw .done-ico,html.theme-wb .done-ico{background:transparent!important;border:3px solid currentColor}
+@media(max-width:600px){.done-card{padding:20px}.done-card h1{font-size:24px}.done-card .done-actions .btn{width:100%}}

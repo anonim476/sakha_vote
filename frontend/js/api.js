@@ -27,7 +27,9 @@
   function errorText(data, status) {
     var detail = data && (data.detail || data.message);
     if (Array.isArray(detail)) detail = detail.map(function (item) { return item.msg || String(item); }).join('. ');
-    return detail ? String(detail) : 'Ошибка ' + status;
+    // сервер отвечает по-английски: показываем перевод из словаря (ключи srv.*), если он есть
+    if (detail && window.UI && UI.hasKey('srv.' + detail)) return UI.t('srv.' + detail);
+    return detail ? String(detail) : (window.UI ? UI.t('common.error') : 'Ошибка ' + status);
   }
 
   // Фото уменьшается в браузере до 1600 px и пересохраняется в JPEG: файл легче, а данные о месте съёмки (EXIF) не уходят.
@@ -148,9 +150,45 @@
     };
   }
 
+  // Вопрос и варианты голосования на языке интерфейса: на саха — машинный перевод с сервера (кэш там же и здесь).
+  var surveyMemo = {};
+  function uiLang() { return window.App ? window.App.getLang() : 'ru'; }
+  function localizeSurveys(list) {
+    var lang = uiLang();
+    if (lang === 'ru' || !list.length) return Promise.resolve(list);
+    if (!translationStatus) translationStatus = call('GET', '/api/translations/status').catch(function () { return { enabled: false }; });
+    return translationStatus.then(function (st) {
+      if (!st || !st.enabled) return list;
+      var need = list.filter(function (s) { return !surveyMemo[lang + '|' + s.id + '|' + s.question]; });
+      var chunks = [];
+      for (var k = 0; k < need.length; k += 50) chunks.push(need.slice(k, k + 50));
+      return Promise.all(chunks.map(function (part) {
+        return call('POST', '/api/translations/surveys', { ids: part.map(function (s) { return s.id; }), lang: lang }).then(function (res) {
+          (res.items || []).forEach(function (t) {
+            var src = part.filter(function (s) { return s.id === t.id; })[0];
+            if (src) surveyMemo[lang + '|' + src.id + '|' + src.question] = t;
+          });
+        }).catch(function () {});
+      })).then(function () {
+        list.forEach(function (s) {
+          var t = surveyMemo[lang + '|' + s.id + '|' + s.question];
+          if (!t || !t.translated) return;
+          var opt = {};
+          (t.options || []).forEach(function (o) { opt[o.id] = o.text; });
+          s.questionOrig = s.question;
+          s.question = t.title;
+          s.translated = true;
+          s.options.forEach(function (o) { if (opt[o.id]) o.label = opt[o.id]; });
+        });
+        return list;
+      });
+    });
+  }
+
   function survey(id) {
     return Promise.all([call('GET', '/api/surveys/' + encodeURIComponent(id)), districtList()])
-      .then(function (r) { return surveyView(r[0], r[1]); });
+      .then(function (r) { return surveyView(r[0], r[1]); })
+      .then(function (s) { return localizeSurveys([s]).then(function () { return s; }); });
   }
 
   function results(surveyId) {
@@ -160,9 +198,10 @@
         final: r[0].status === 'closed',
         total: r[0].total,
         options: r[0].results.map(function (row) {
+          var own = r[1].options.filter(function (o) { return o.id === row.option_id; })[0];
           return {
             id: row.option_id,
-            label: row.text,
+            label: own ? own.label : row.text,
             votes: row.votes,
             pct: row.percent,
             mine: r[1].votedOptionId === row.option_id
@@ -266,7 +305,7 @@
     },
     surveys: function () {
       return Promise.all([call('GET', '/api/surveys?status=all'), districtList()]).then(function (r) {
-        return r[0].map(function (raw) { return surveyView(raw, r[1]); });
+        return localizeSurveys(r[0].map(function (raw) { return surveyView(raw, r[1]); }));
       });
     },
     survey: survey,

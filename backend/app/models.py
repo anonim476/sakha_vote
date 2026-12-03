@@ -261,6 +261,19 @@ class IdeaTranslation(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class TextTranslation(Base):
+    """Кэш машинного перевода коротких текстов (вопросы и варианты голосований): одна строка — один перевод."""
+
+    __tablename__ = "text_translations"
+    __table_args__ = (UniqueConstraint("lang", "source_hash", name="uq_text_translation"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lang: Mapped[str] = mapped_column(String(5))
+    source_hash: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class IdeaEvent(Base):
     """Публичная история идеи: создана, принята, набрала поддержку, голосование, в работе, реализована…"""
 

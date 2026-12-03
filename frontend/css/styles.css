@@ -945,7 +945,9 @@ html.fs-150 .dmap-grid{grid-template-columns:1fr}
 .mt-note{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0 10px;font-size:15px;color:var(--mut)}
 .mt-note .link-btn{min-height:32px;font-size:15px}
 #feed-mt{margin:0 0 12px}
-/* Меню в одну строку и на языке саха (слова длиннее русских): отступы сжимаются вместе с шириной окна */
-@media(min-width:601px){.navbar .nav a{padding:0 clamp(8px,1.1vw,20px);white-space:nowrap}}
+/* Меню в одну строку и на языке саха (слова длиннее русских): отступы сжимаются вместе с шириной окна; не больше 15 px, иначе на широких экранах меню снова в две строки */
+@media(min-width:601px){.navbar .nav a{padding:0 clamp(8px,1.1vw,15px);white-space:nowrap}}
 @media(min-width:601px) and (max-width:1100px){.navbar .nav a{font-size:16px}}
-@media(min-width:601px) and (max-width:900px){.navbar .nav a{font-size:14px;padding:0 6px}}
+@media(min-width:601px) and (max-width:940px){.navbar .nav a{font-size:14px;padding:0 6px}}
+/* крупный шрифт 125% на планшете: главный блок в одну колонку, карточка голосования не вылезает за край */
+@media(max-width:1000px){html.fs-125 .intro-grid{grid-template-columns:minmax(0,1fr)}}

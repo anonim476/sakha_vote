@@ -95,9 +95,11 @@
               gallery(idea.photos, 'assets/topics/' + (idea.topic || 'other') + '.svg', idea.title) +
               '<div class="badges"><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' + UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span>' +
                 '<span class="topic-tag" ' + UI.i18n('topic.' + (idea.topic || 'other')) + '></span></div>' +
-              '<h1>' + UI.esc(idea.title) + '</h1>' +
+              '<h1 id="idea-title">' + UI.esc(idea.title) + '</h1>' +
+              '<p class="mt-note" id="idea-mt" hidden><span ' + UI.i18n('mt.note') + '></span> ' +
+                '<button type="button" class="link-btn" data-mt ' + UI.i18n('mt.original') + '></button></p>' +
               '<p class="mut t-sm">' + UI.esc(UI.districtName(idea.districtId) + ' · ' + UI.formatDate(idea.date)) + ' · <span ' + UI.i18n('idea.author', { name: idea.authorName || '' }) + '></span></p>' +
-              '<p class="idea-text">' + UI.esc(idea.description) + '</p>' +
+              '<p class="idea-text" id="idea-text">' + UI.esc(idea.description) + '</p>' +
               resultHtml(idea) +
             '</article>' +
             '<aside class="idea-side">' +
@@ -107,7 +109,38 @@
           '</div>' +
         '</div></section>';
       UI.apply(view);
+      translate(idea);
     }
+    // перевод названия и описания на язык интерфейса; «Показать оригинал» переключает обратно
+    var current = null;
+    function translate(idea) {
+      current = idea;
+      var lang = window.App ? window.App.getLang() : 'ru';
+      window.API.translateIdeas([idea], lang).then(function (map) {
+        var t = map[idea.id];
+        if (!alive || current !== idea || !t || !t.translated) return;
+        var note = view.querySelector('#idea-mt');
+        if (!note) return;
+        var parts = { orig: [idea.title, idea.description], tr: [t.title, t.description] };
+        var showing = 'tr';
+        function show(which) {
+          showing = which;
+          var h = view.querySelector('#idea-title'), d = view.querySelector('#idea-text');
+          h.textContent = parts[which][0];
+          d.textContent = parts[which][1];
+          // язык текста — для экранного диктора
+          if (which === 'tr') { h.lang = lang; d.lang = lang; } else { h.removeAttribute('lang'); d.removeAttribute('lang'); }
+          var btn = note.querySelector('[data-mt]');
+          btn.setAttribute('data-i18n', which === 'tr' ? 'mt.original' : 'mt.translated');
+          UI.apply(note);
+        }
+        note.hidden = false;
+        note.querySelector('[data-mt]').onclick = function () { show(showing === 'tr' ? 'orig' : 'tr'); };
+        show('tr');
+      });
+    }
+    var onLang = function () { if (current && alive) render(current); };
+    document.addEventListener('langchange', onLang);
     function load() {
       return window.API.districts().then(function (res) { UI.setDistricts(res.groups); return window.API.idea(id); })
         .then(function (idea) { if (alive) render(idea); })
@@ -137,6 +170,6 @@
     });
     message('common.loading');
     load();
-    return function () { alive = false; };
+    return function () { alive = false; document.removeEventListener('langchange', onLang); };
   };
 })();

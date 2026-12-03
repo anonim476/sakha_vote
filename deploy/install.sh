@@ -78,6 +78,13 @@ grep -q '^UPLOAD_DIR=' "$ENV_FILE" || echo 'UPLOAD_DIR=/var/lib/golos/uploads' >
 # лимиты подачи идей (шаг 1); на старых установках строк ещё нет
 grep -q '^MAX_IDEAS_PER_DAY=' "$ENV_FILE" || echo 'MAX_IDEAS_PER_DAY=10' >> "$ENV_FILE"
 grep -q '^MAX_IDEAS_PENDING=' "$ENV_FILE" || echo 'MAX_IDEAS_PENDING=3' >> "$ENV_FILE"
+# машинный перевод идей (Яндекс Переводчик): ключ передаётся только при запуске с -Translate, потом хранится здесь
+if [ -n "${YANDEX_CLOUD_API_KEY:-}" ]; then
+  sed -i '/^YANDEX_CLOUD_API_KEY=/d;/^YANDEX_CLOUD_FOLDER=/d' "$ENV_FILE"
+  echo "YANDEX_CLOUD_FOLDER=${YANDEX_CLOUD_FOLDER:-}" >> "$ENV_FILE"
+  echo "YANDEX_CLOUD_API_KEY=${YANDEX_CLOUD_API_KEY}" >> "$ENV_FILE"
+  echo "перевод идей включён"
+fi
 # домен для HTTPS: из переменной запуска или из прошлой установки
 DOMAIN="${DOMAIN:-$(grep '^GOLOS_DOMAIN=' "$ENV_FILE" | cut -d= -f2 || true)}"
 [ "$DOMAIN" = "auto" ] && DOMAIN="${IP//./-}.sslip.io"

@@ -18,7 +18,7 @@ from .models import District
 # манифест приложения (PWA): в Windows этот тип может быть неизвестен
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
-from .routers import admin, auth, districts, ideas, notifications, surveys, uploads
+from .routers import admin, auth, districts, ideas, notifications, surveys, translations, uploads
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -58,6 +58,7 @@ app.include_router(surveys.router)
 app.include_router(admin.router)
 app.include_router(uploads.router)
 app.include_router(notifications.router)
+app.include_router(translations.router)
 
 
 @app.middleware("http")

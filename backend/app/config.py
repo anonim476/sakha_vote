@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     staff_code: str = ""
     # Демо-инициативы и опрос в пустой базе (только при DEBUG=true).
     demo_data: bool = True
+    # Машинный перевод идей (Яндекс Переводчик, Yandex Cloud). Без ключа перевод выключен и тексты никуда не уходят.
+    yandex_cloud_api_key: str = ""
+    yandex_cloud_folder: str = ""
+    yandex_translate_url: str = "https://translate.api.cloud.yandex.net/translate/v2/translate"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

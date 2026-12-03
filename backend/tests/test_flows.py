@@ -827,3 +827,114 @@ def test_app_manifest_and_service_worker_are_served(client):
     worker = client.get("/sw.js")
     assert worker.status_code == 200 and worker.headers["cache-control"] == "no-cache"
     assert "api|uploads" in worker.text  # запросы к API и загруженные фото не кэшируются
+
+
+# ---------- машинный перевод идей (Яндекс Переводчик) ----------
+class FakeYandex:
+    """Подменяет запрос к Яндексу: считает вызовы и «переводит», добавляя метку языка."""
+
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def __call__(self, url, json, headers, timeout):
+        import httpx
+
+        self.calls.append({"url": url, "json": json, "headers": headers})
+        if self.fail:
+            return httpx.Response(401, json={"message": "bad key"})
+        return httpx.Response(200, json={"translations": [{"text": f"[{json['targetLanguageCode']}] {t}"} for t in json["texts"]]})
+
+
+def enable_translation(monkeypatch, fake):
+    from app.config import get_settings
+    from app.routers import translations
+
+    monkeypatch.setattr(get_settings(), "yandex_cloud_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "yandex_cloud_folder", "test-folder")
+    monkeypatch.setattr(translations.httpx, "post", fake)
+
+
+def test_translation_is_off_without_key(client, login):
+    _, _, idea_id = approved_idea(client, login)
+    assert client.get("/api/translations/status").json()["enabled"] is False
+    assert client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).status_code == 404
+
+
+def test_public_ideas_are_translated_once_and_cached(client, login, monkeypatch):
+    fake = FakeYandex()
+    enable_translation(monkeypatch, fake)
+    admin, author, idea_id = approved_idea(client, login)
+    draft_id = client.post("/api/ideas", json={**IDEA, "draft": True}, headers=author).json()["id"]
+    assert client.get("/api/translations/status").json()["enabled"] is True
+
+    res = client.post("/api/translations", json={"ids": [idea_id, draft_id], "lang": "sah"})
+    assert res.status_code == 200
+    items = res.json()["items"]
+    # черновик не переводится и не отдаётся
+    assert [i["id"] for i in items] == [idea_id]
+    assert items[0]["translated"] is True and items[0]["title"] == "[sah] " + IDEA["title"]
+    call = fake.calls[0]
+    assert call["headers"]["Authorization"] == "Api-Key test-key" and call["json"]["folderId"] == "test-folder"
+    assert call["json"]["texts"] == [IDEA["title"], IDEA["description"]]
+
+    # повторный запрос — из кэша, без обращения к Яндексу
+    assert client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]["title"].startswith("[sah]")
+    assert len(fake.calls) == 1
+
+    # русский текст на русский не отправляется
+    ru = client.post("/api/translations", json={"ids": [idea_id], "lang": "ru"}).json()["items"][0]
+    assert ru["translated"] is False and ru["title"] == IDEA["title"] and len(fake.calls) == 1
+
+    # автор изменил текст — перевод делается заново
+    client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "title": "Фонари у школы №5"}, headers=author)
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    again = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
+    assert again["title"] == "[sah] Фонари у школы №5" and len(fake.calls) == 2
+
+
+def test_sakha_text_is_not_sent_for_sakha_and_is_translated_to_russian(client, login, monkeypatch):
+    fake = FakeYandex()
+    enable_translation(monkeypatch, fake)
+    sakha = {"title": "Оскуола аттыгар үс тэрилтэ", "description": "Оҕолор оонньуур сирдэрин тупсарыы, һыыһа суох."}
+    _, _, idea_id = approved_idea(client, login, **sakha)
+    same = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
+    assert same["translated"] is False and fake.calls == []
+    ru = client.post("/api/translations", json={"ids": [idea_id], "lang": "ru"}).json()["items"][0]
+    assert ru["translated"] is True and ru["title"] == "[ru] " + sakha["title"]
+
+
+def test_translation_failure_shows_original_and_retries_later(client, login, monkeypatch):
+    fake = FakeYandex(fail=True)
+    enable_translation(monkeypatch, fake)
+    _, _, idea_id = approved_idea(client, login)
+    item = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
+    assert item["translated"] is False and item["title"] == IDEA["title"]
+    fake.fail = False
+    item = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
+    assert item["translated"] is True and len(fake.calls) == 2
+
+
+def test_concurrent_translation_of_same_idea_does_not_fail(client, login, monkeypatch):
+    """Два запроса одновременно переводят одну идею: второй не падает с 500, а обновляет запись кэша."""
+    from app.database import SessionLocal
+    from app.models import IdeaTranslation
+    from app.routers import translations
+
+    fake = FakeYandex()
+    enable_translation(monkeypatch, fake)
+    _, _, idea_id = approved_idea(client, login)
+    real = translations.yandex_translate
+
+    def racing(texts, lang):
+        # пока «Яндекс думает», другой запрос успевает записать перевод этой идеи
+        with SessionLocal() as other:
+            other.add(IdeaTranslation(idea_id=idea_id, lang=lang, source_hash="old", title="x", description="y", translated=True))
+            other.commit()
+        return real(texts, lang)
+
+    monkeypatch.setattr(translations, "yandex_translate", racing)
+    res = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"})
+    assert res.status_code == 200 and res.json()["items"][0]["title"] == "[sah] " + IDEA["title"]
+    with SessionLocal() as db:
+        rows = db.query(IdeaTranslation).filter_by(idea_id=idea_id, lang="sah").all()
+        assert len(rows) == 1 and rows[0].title == "[sah] " + IDEA["title"]

@@ -244,6 +244,23 @@ class IdeaPhoto(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class IdeaTranslation(Base):
+    """Кэш машинного перевода идеи: переводим один раз, заново — только если автор изменил текст (source_hash)."""
+
+    __tablename__ = "idea_translations"
+    __table_args__ = (UniqueConstraint("idea_id", "lang", name="uq_idea_translation_lang"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    idea_id: Mapped[int] = mapped_column(ForeignKey("initiatives.id"), index=True)
+    lang: Mapped[str] = mapped_column(String(5))
+    source_hash: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    # False — текст уже был на нужном языке, показываем оригинал без пометки «машинный перевод»
+    translated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class IdeaEvent(Base):
     """Публичная история идеи: создана, принята, набрала поддержку, голосование, в работе, реализована…"""
 

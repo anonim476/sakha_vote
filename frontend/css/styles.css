@@ -941,3 +941,7 @@ html.theme-bw .dmap .dot,html.theme-wb .dmap .dot{display:none}
 html.theme-bw .view-switch button[aria-pressed=true],html.theme-wb .view-switch button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
 @media (max-width:600px){.dmap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dmap-tile{padding:12px;min-height:0}.dmap-tile b{font-size:15px}.dmap-sts{font-size:13px}.view-switch{display:flex}.view-switch button{flex:1;padding:0 10px}}
 html.fs-150 .dmap-grid{grid-template-columns:1fr}
+/* Пометка машинного перевода идеи */
+.mt-note{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0 10px;font-size:15px;color:var(--mut)}
+.mt-note .link-btn{min-height:32px;font-size:15px}
+#feed-mt{margin:0 0 12px}

@@ -50,6 +50,7 @@
           '<button type="button" data-mode="list" ' + UI.i18n('map.list') + '></button>' +
           '<button type="button" data-mode="map" ' + UI.i18n('map.scheme') + '></button></div>') +
         '<div id="feed-state" class="hint" role="status" style="margin:16px 0"><span ' + UI.i18n('common.loading') + '></span></div>' +
+        '<p class="mt-note" id="feed-mt" hidden><span ' + UI.i18n('mt.feed') + '></span></p>' +
         '<div class="grid3" id="feed-grid"></div>' +
         '<div class="dmap" id="feed-map" hidden></div>' +
       '</div></section>';
@@ -82,7 +83,7 @@
           '<img class="thumb" src="' + UI.esc(cover) + '" alt="" loading="lazy">' +
           '<div class="badges"><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' +
             UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span></div>' +
-          '<h3>' + UI.esc(idea.title) + '</h3>' +
+          '<h3 data-title>' + UI.esc(idea.title) + '</h3>' +
           '<p class="mut t-sm">' + UI.esc(UI.districtName(idea.districtId)) + ' · ' + UI.esc(UI.formatDate(idea.date)) + '</p>' +
           foot +
         '</a>';
@@ -129,7 +130,9 @@
         return;
       }
       if (mapBox) mapBox.hidden = true;
-      grid.innerHTML = (limit ? visible.slice(0, limit) : visible).map(cardHtml).join('');
+      var shown = limit ? visible.slice(0, limit) : visible;
+      grid.innerHTML = shown.map(cardHtml).join('');
+      translateTitles(shown);
       UI.apply(grid);
       if (visible.length) {
         stateEl.hidden = true;
@@ -140,6 +143,26 @@
       }
     }
 
+    // названия карточек на языке интерфейса (машинный перевод, если включён на сервере)
+    var mtNote = view.querySelector('#feed-mt');
+    var mtRun = 0;
+    function translateTitles(list, single) {
+      var run = single ? mtRun : ++mtRun;
+      if (mtNote && !single) mtNote.hidden = true;
+      var lang = window.App ? window.App.getLang() : 'ru';
+      window.API.translateIdeas(list, lang).then(function (map) {
+        if (run !== mtRun) return;
+        var any = false;
+        list.forEach(function (idea) {
+          var t = map[idea.id];
+          if (!t || !t.translated) return;
+          var h = grid.querySelector('[data-card="' + idea.id + '"] [data-title]');
+          if (h) { h.textContent = t.title; h.lang = lang; any = true; }
+        });
+        if (mtNote && any) mtNote.hidden = false;
+      });
+    }
+
     function replaceCard(idea) {
       if (!idea) return;
       var node = grid.querySelector('[data-card="' + idea.id + '"]');
@@ -147,6 +170,7 @@
       var box = UI.el(cardHtml(idea));
       node.parentNode.replaceChild(box, node);
       UI.apply(box);
+      translateTitles([idea], true);
     }
 
     function renderError() {
@@ -167,6 +191,7 @@
       grid.innerHTML = '';
       var mapBox = view.querySelector('#feed-map');
       if (mapBox) mapBox.hidden = true;
+      if (mtNote) mtNote.hidden = true;
       // на схеме — все округа сразу, фильтр по округу не применяется
       window.API.ideas({ district: state.mode === 'map' ? 'all' : state.district, status: state.status, topic: state.topic }).then(function (list) {
         state.ideas = list || [];

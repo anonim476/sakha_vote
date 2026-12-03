@@ -191,6 +191,9 @@
     };
   }
 
+  var translationStatus = null;
+  var translationMemo = {};
+
   window.API = {
     topics: ['urban', 'roads_utilities', 'education', 'culture', 'sport_social', 'economy', 'other'],
     districts: function () {
@@ -300,6 +303,35 @@
     consentGiven: function () { return read('golos.consent') === '1'; },
     // уведомления о моих идеях: limit=0 — только число новых
     notifications: function (limit) { return call('GET', '/api/notifications?limit=' + (limit || 0)); },
+    // Машинный перевод опубликованных идей на язык интерфейса (Яндекс Переводчик на сервере).
+    // Возвращает { id: {title, description, translated} }; если перевод выключен или недоступен — пустой объект.
+    translateIdeas: function (ideas, lang) {
+      var list = (ideas || []).filter(function (i) { return i && i.id; });
+      if (!list.length) return Promise.resolve({});
+      if (!translationStatus) translationStatus = call('GET', '/api/translations/status').catch(function () { return { enabled: false }; });
+      return translationStatus.then(function (st) {
+        if (!st || !st.enabled) return {};
+        var out = {}, need = [];
+        list.forEach(function (i) {
+          var key = lang + '|' + i.id + '|' + i.title + '|' + (i.description || '');
+          if (translationMemo[key]) out[i.id] = translationMemo[key];
+          else need.push(i);
+        });
+        if (!need.length) return out;
+        var chunks = [];
+        for (var k = 0; k < need.length; k += 50) chunks.push(need.slice(k, k + 50));
+        return Promise.all(chunks.map(function (part) {
+          return call('POST', '/api/translations', { ids: part.map(function (i) { return i.id; }), lang: lang }).then(function (res) {
+            (res.items || []).forEach(function (t) {
+              var src = part.filter(function (i) { return i.id === t.id; })[0];
+              if (!src) return;
+              translationMemo[lang + '|' + src.id + '|' + src.title + '|' + (src.description || '')] = t;
+              out[t.id] = t;
+            });
+          }).catch(function () {});
+        })).then(function () { return out; });
+      });
+    },
     readNotifications: function () { return call('POST', '/api/notifications/read'); },
     // персональные данные: выгрузка своих данных и удаление аккаунта
     exportData: function () { return call('GET', '/api/auth/me/export'); },

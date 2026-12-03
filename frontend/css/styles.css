@@ -916,31 +916,6 @@ html.fs-150 .civic-header .c{grid-template-columns:1fr auto}
 @media (max-width:900px){.profile-links{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px}.profile-links::-webkit-scrollbar{display:none}.profile-links a,.profile-links button{flex:none;white-space:nowrap}}
 html.theme-bw .profile-links [aria-current=true]{background:#000!important;color:#fff!important}
 html.theme-wb .profile-links [aria-current=true]{background:#fff!important;color:#000!important}
-
-/* Переключатель «Списком / Схема по округам» и схема округов на странице идей */
-.view-switch{display:inline-flex;border:1px solid var(--frame);border-radius:var(--r);overflow:hidden;margin:0 0 8px}
-.view-switch button{min-height:var(--tap);padding:0 18px;border:0;background:#fff;color:var(--ink);font:600 16px Roboto,Arial,sans-serif;cursor:pointer}
-.view-switch button+button{border-left:1px solid var(--frame)}
-.view-switch button[aria-pressed=true]{background:var(--sky);color:var(--blue)}
-.dmap{display:grid;gap:24px;margin-top:8px}
-.dmap>.hint{max-width:760px}
-.dmap-title{font-size:20px;margin:0 0 12px}
-.dmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
-.dmap-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:104px;padding:14px 16px;text-align:left;border:1px solid var(--frame);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
-.dmap-tile:hover{border-color:var(--blue)}
-.dmap-tile b{font-size:17px;line-height:1.3}
-.dmap-n{font-size:15px;color:var(--mut)}
-.dmap-sts{display:flex;flex-direction:column;gap:2px;font-size:14px}
-.dmap-st{display:inline-flex;align-items:center;gap:6px}
-.dmap .dot{width:9px;height:9px;border-radius:50%;flex:none}
-.dmap .dot.b-info{background:var(--link)}.dmap .dot.b-gold{background:var(--blue)}.dmap .dot.b-work{background:#8C95C9}.dmap .dot.b-ok{background:#2E8B57}
-.dmap-tile.h1{background:#F3F5FC}.dmap-tile.h2{background:#E6EAF8}.dmap-tile.h3{background:#D6DCF3}.dmap-tile.h4{background:#C3CCEE;border-color:#9AA6DA}
-.dmap-tile.h0 .dmap-n{color:#7A8494}
-html.theme-bw .dmap-tile,html.theme-wb .dmap-tile{border-width:2px}
-html.theme-bw .dmap .dot,html.theme-wb .dmap .dot{display:none}
-html.theme-bw .view-switch button[aria-pressed=true],html.theme-wb .view-switch button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
-@media (max-width:600px){.dmap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dmap-tile{padding:12px;min-height:0}.dmap-tile b{font-size:15px}.dmap-sts{font-size:13px}.view-switch{display:flex}.view-switch button{flex:1;padding:0 10px}}
-html.fs-150 .dmap-grid{grid-template-columns:1fr}
 /* Пометка машинного перевода идеи */
 .mt-note{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:6px 0 10px;font-size:15px;color:var(--mut)}
 .mt-note .link-btn{min-height:32px;font-size:15px}
@@ -1009,3 +984,38 @@ html.theme-bw .a11y-ov .a11y-bar{border:2px solid #000}
 .done-card .done-actions{gap:12px;margin-top:8px;flex-wrap:wrap}
 html.theme-bw .done-ico,html.theme-wb .done-ico{background:transparent!important;border:3px solid currentColor}
 @media(max-width:600px){.done-card{padding:20px}.done-card h1{font-size:24px}.done-card .done-actions .btn{width:100%}}
+
+/* Профиль: независимое расположение карточек слева и справа. */
+.profile-layout{row-gap:16px;grid-template-rows:min-content auto 1fr}
+.profile-layout>.profile-links{grid-column:1;grid-row:1}
+.profile-layout>.profile-account{grid-column:2;grid-row:1/3;min-width:0}
+.profile-layout>.my-ideas{grid-column:1;grid-row:2/4;margin-top:0;min-width:0;overflow-wrap:anywhere}
+.profile-layout>.my-data{grid-column:2;grid-row:3;margin-top:0;min-width:0}
+.profile-layout>.my-ideas .btn{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding-inline:10px}
+.profile-layout>.my-ideas .my-actions .btn{flex:1 1 100%}
+@media(max-width:900px){
+  .profile-layout{grid-template-rows:none}
+  .profile-layout>.profile-links,.profile-layout>.profile-account,.profile-layout>.my-ideas,.profile-layout>.my-data{grid-column:1;grid-row:auto}
+}
+html.fs-150 .profile-layout{grid-template-rows:none}
+html.fs-150 .profile-layout>.profile-links,html.fs-150 .profile-layout>.profile-account,html.fs-150 .profile-layout>.my-ideas,html.fs-150 .profile-layout>.my-data{grid-column:1;grid-row:auto}
+
+/* Главная: мобильные шаги участия — номер 36 px и реальный отступ 16 px. */
+@media (max-width:800px){
+  .steps-row li{grid-template-columns:36px minmax(0,1fr);column-gap:16px;align-items:start;min-width:0}
+  .steps-row li::before{grid-column:1;grid-row:1/3;width:36px;height:36px;box-sizing:border-box;align-self:start;margin:0}
+  .steps-row li>b,.steps-row li>span{grid-column:2;min-width:0;overflow-wrap:anywhere}
+}
+@media (max-width:800px){
+  html.fs-125 .steps-row,html.fs-150 .steps-row{grid-template-columns:minmax(0,1fr)}
+}
+
+@media(max-width:800px){.navbar .nav a[href='#/map']{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14'/%3E%3C/svg%3E")}}
+/* Раздел «Карта»: виджет 2ГИС на всю ширину. */
+.map-frame{position:relative;height:min(72vh,720px);min-height:420px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#e9edf3}
+.map-frame iframe{display:block;width:100%;height:100%;border:0}
+@media(max-width:600px){.map-frame{height:70vh;min-height:360px;border-radius:12px}}
+/* Саха: с пунктом «Каарта» меню длиннее — меньше отступы, чтобы осталось в одну строку. */
+@media(min-width:601px){html[lang=sah] .navbar .nav a{padding:0 clamp(4px,.75vw,12px)}}
+@media(min-width:601px) and (max-width:940px){html[lang=sah] .navbar .nav a{padding:0 4px}}
+@media(min-width:1101px){html[lang=sah] .navbar .nav a{font-size:17px}}

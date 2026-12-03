@@ -184,7 +184,7 @@
 
     function authedHtml() {
       var user = window.API.auth().user || {};
-      return '<div class="card">' +
+      return '<div class="card profile-account">' +
           '<div class="profile-avatar" aria-hidden="true">' + (user.displayName ? UI.esc(user.displayName.slice(0, 1).toUpperCase()) :
             '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>') + '</div>' +
           '<h1 id="lg-top" style="font-size:30px" ' + UI.i18n('design.account') + '></h1>' +

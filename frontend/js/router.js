@@ -10,6 +10,7 @@
     { re: /^\/vote\/([^/]+)$/, name: 'vote', args: ['id'] },
     { re: /^\/results$/, name: 'results' },
     { re: /^\/news$/, name: 'news' },
+    { re: /^\/map$/, name: 'map' },
     { re: /^\/submit$/, name: 'submit' },
     { re: /^\/resubmit\/(\d+)$/, name: 'submit', args: ['id'] },
     { re: /^\/edit\/(\d+)$/, name: 'submit', args: ['id'] },
@@ -87,7 +88,7 @@
 
   // заголовок вкладки повторяет название раздела
   var TITLES = { idea: 'nav.ideas', ideas: 'nav.ideas', login: 'top.guest', votes: 'nav.votes', vote: 'nav.votes', results: 'nav.results',
-    news: 'nav.news', submit: 'submit.title', beforeAfter: 'nav.beforeAfter', privacy: 'privacy.title', notifications: 'note.title' };
+    news: 'nav.news', map: 'nav.map', submit: 'submit.title', beforeAfter: 'nav.beforeAfter', privacy: 'privacy.title', notifications: 'note.title' };
   var currentTitle = null;
   function updateTitle() {
     var site = UI.t('brand.title') + ' — ' + UI.t('brand.city');
@@ -108,7 +109,7 @@
   }
 
   // экраны без своего обработчика смены языка перерисовываются целиком: даты и подписи из JS тоже переводятся
-  var RELANG = { news: 1, votes: 1, vote: 1, results: 1, beforeAfter: 1, privacy: 1, notifications: 1 };
+  var RELANG = { map: 1, news: 1, votes: 1, vote: 1, results: 1, beforeAfter: 1, privacy: 1, notifications: 1 };
   var currentName = null;
   document.addEventListener('langchange', function () {
     if (!RELANG[currentName]) return;

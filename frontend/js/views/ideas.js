@@ -22,8 +22,7 @@
     // на главной — несколько свежих идей без фильтров и ссылка на весь список
     var limit = (options && options.limit) || 0;
     var title = embedded ? 'h2' : 'h1';
-    var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [], mode: 'list' };
-    try { if (!limit && sessionStorage.getItem('golos.ideas.view') === 'map') state.mode = 'map'; } catch (e) {}
+    var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [] };
 
     function tabsHtml() {
       return STATUSES.map(function (s) {
@@ -46,13 +45,9 @@
               return '<option value="' + t + '" ' + UI.i18n(t === 'all' ? 'filter.allTopics' : 'topic.' + t) + '></option>';
             }).join('') + '</select></div></div>') +
         (limit ? '' : '<div class="tabs" role="group" ' + UI.i18nAria('filter.status') + '>' + tabsHtml() + '</div>') +
-        (limit ? '' : '<div class="view-switch" role="group" ' + UI.i18nAria('map.view') + '>' +
-          '<button type="button" data-mode="list" ' + UI.i18n('map.list') + '></button>' +
-          '<button type="button" data-mode="map" ' + UI.i18n('map.scheme') + '></button></div>') +
         '<div id="feed-state" class="hint" role="status" style="margin:16px 0"><span ' + UI.i18n('common.loading') + '></span></div>' +
         '<p class="mt-note" id="feed-mt" hidden><span ' + UI.i18n('mt.feed') + '></span></p>' +
         '<div class="grid3" id="feed-grid"></div>' +
-        '<div class="dmap" id="feed-map" hidden></div>' +
       '</div></section>';
     UI.apply(view);
 
@@ -89,47 +84,10 @@
         '</a>';
     }
 
-    // Схема округов: плитки по группам (город, микрорайоны, сёла, наслеги) с числом идей и разбивкой по этапам.
-    // Без внешних карт и выдуманных координат — это схема, а не карта в масштабе.
-    var MAP_STAGES = ['support', 'voting', 'work', 'done'];
-    function mapHtml(visible) {
-      var per = {};
-      visible.forEach(function (i) {
-        var d = per[i.districtId] || (per[i.districtId] = { total: 0 });
-        d.total++;
-        d[i.status] = (d[i.status] || 0) + 1;
-      });
-      var max = 0;
-      Object.keys(per).forEach(function (k) { max = Math.max(max, per[k].total); });
-      return '<p class="hint" ' + UI.i18n('map.note') + '></p>' + state.groups.filter(function (g) { return g.items && g.items.length; }).map(function (g) {
-        return '<section class="dmap-group"><h2 class="dmap-title" ' + UI.i18n(g.title) + '></h2><div class="dmap-grid">' + g.items.map(function (d) {
-          var c = per[d.id] || { total: 0 };
-          var heat = c.total ? Math.max(1, Math.ceil(c.total * 4 / max)) : 0;
-          var stages = MAP_STAGES.filter(function (st) { return c[st]; }).map(function (st) {
-            return '<span class="dmap-st"><i class="dot ' + BADGE[st] + '"></i>' + UI.esc(UI.t(LABEL[st])) + ': ' + c[st] + '</span>';
-          }).join('');
-          return '<button type="button" class="dmap-tile h' + heat + '" data-district="' + UI.esc(d.id) + '">' +
-            '<b>' + UI.esc(UI.districtName(d.id)) + '</b>' +
-            '<span class="dmap-n" ' + UI.i18n('map.count', { n: c.total }) + '></span>' +
-            (stages ? '<span class="dmap-sts">' + stages + '</span>' : '') + '</button>';
-        }).join('') + '</div></section>';
-      }).join('');
-    }
-
     function renderGrid() {
       var search = view.querySelector('#feed-search');
       var q = search ? search.value.trim().toLocaleLowerCase() : '';
       var visible = state.ideas.filter(function(i){return !q || (i.title + ' ' + (i.description || '')).toLocaleLowerCase().includes(q);});
-      var mapBox = view.querySelector('#feed-map');
-      if (state.mode === 'map') {
-        grid.innerHTML = '';
-        stateEl.hidden = true;
-        mapBox.hidden = false;
-        mapBox.innerHTML = mapHtml(visible);
-        UI.apply(mapBox);
-        return;
-      }
-      if (mapBox) mapBox.hidden = true;
       var shown = limit ? visible.slice(0, limit) : visible;
       grid.innerHTML = shown.map(cardHtml).join('');
       translateTitles(shown);
@@ -189,11 +147,8 @@
       stateEl.innerHTML = '<span ' + UI.i18n('common.loading') + '></span>';
       UI.apply(stateEl);
       grid.innerHTML = '';
-      var mapBox = view.querySelector('#feed-map');
-      if (mapBox) mapBox.hidden = true;
       if (mtNote) mtNote.hidden = true;
-      // на схеме — все округа сразу, фильтр по округу не применяется
-      window.API.ideas({ district: state.mode === 'map' ? 'all' : state.district, status: state.status, topic: state.topic }).then(function (list) {
+      window.API.ideas({ district: state.district, status: state.status, topic: state.topic }).then(function (list) {
         state.ideas = list || [];
         if (options && options.onLoad && state.status === 'all' && state.district === 'all' && state.topic === 'all') options.onLoad(state.ideas);
         renderGrid();
@@ -252,32 +207,6 @@
         });
         load();
       });
-    });
-
-    function setMode(mode) {
-      state.mode = mode;
-      try { sessionStorage.setItem('golos.ideas.view', mode); } catch (e) {}
-      [].forEach.call(view.querySelectorAll('[data-mode]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode)); });
-      // на схеме выбор округа не нужен: округ выбирается щелчком по плитке
-      if (sel) sel.closest('.fl').hidden = mode === 'map';
-    }
-    setMode(state.mode);
-    [].forEach.call(view.querySelectorAll('[data-mode]'), function (b) {
-      b.addEventListener('click', function () {
-        if (b.getAttribute('data-mode') === state.mode) return;
-        setMode(b.getAttribute('data-mode'));
-        load();
-      });
-    });
-    var mapEl = view.querySelector('#feed-map');
-    if (mapEl) mapEl.addEventListener('click', function (e) {
-      var tile = e.target.closest('[data-district]');
-      if (!tile) return;
-      state.district = tile.getAttribute('data-district');
-      if (sel) sel.value = state.district;
-      setMode('list');
-      load();
-      grid.scrollIntoView({ block: 'start' });
     });
 
     if (sel) sel.addEventListener('change', function () {

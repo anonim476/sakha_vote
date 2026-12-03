@@ -80,6 +80,9 @@
       map.attributionControl.setPrefix(false);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
+        // OSM отдаёт плитки только запросам с адресом сайта (Referer), а nginx по умолчанию его не отправляет
+        // (Referrer-Policy: same-origin): для плиток передаём только адрес сайта, без страницы и параметров
+        referrerPolicy: 'strict-origin-when-cross-origin',
         attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
       }).addTo(map);
       var layer = null;

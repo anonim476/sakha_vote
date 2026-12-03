@@ -5,7 +5,7 @@
   var Geo = window.Geo = {};
   var CENTER = [62.03, 129.72];
   var GROUP_COLOR = { cities: '#2D3A89', micro: '#0B6E99', villages: '#2E7D4F', nasleg: '#8A5A00' };
-  var STATUS_COLOR = { moderation: '#6B7280', support: '#1F6FD1', ready: '#B7791F', voting: '#B7791F', work: '#7C5CC4', done: '#2E8B57' };
+  var STATUS_COLOR = { moderation: '#374151', support: '#1F6FD1', ready: '#B7791F', voting: '#B7791F', work: '#7C5CC4', done: '#2E8B57' };
   Geo.STATUS_COLOR = STATUS_COLOR;
 
   var leafletPromise = null;

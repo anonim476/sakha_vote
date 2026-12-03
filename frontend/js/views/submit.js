@@ -83,9 +83,9 @@
 
   function renderForm(view, user, existing, mode, toLogin) {
     var locked = mode === 'photos' || mode === 'place';
-    // место на карте можно менять до начала работ; округ по метке подставляется, пока его смена не требует повторной проверки
+    // место на карте можно менять до начала работ; округ подставляется по метке (на сборе поддержки смена округа — с подтверждением повторной проверки)
     var placeLocked = !!existing && (existing.status === 'work' || existing.status === 'done');
-    var autoDistrict = ['new', 'draft', 'revision', 'window', 'resubmit'].indexOf(mode) >= 0;
+    var autoDistrict = ['new', 'draft', 'revision', 'window', 'published', 'resubmit'].indexOf(mode) >= 0;
     var note = mode === 'revision' ? '<div class="alert warn" style="margin:20px 0 0"><span ' + UI.i18n('idea.revision', { reason: existing.rejectReason || '' }) + '></span></div>'
       : mode === 'resubmit' ? '<div class="alert err" style="margin:20px 0 0"><span ' + UI.i18n('idea.rejected', { reason: existing.rejectReason || '' }) + '></span></div>'
       : mode === 'published' ? '<p class="note" style="margin-top:20px"><span class="t-sm" ' + UI.i18n('submit.remoderate') + '></span></p>'

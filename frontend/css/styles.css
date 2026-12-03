@@ -1045,3 +1045,27 @@ html.fs-150 .profile-layout>.profile-links,html.fs-150 .profile-layout>.profile-
 .leaflet-container a.leaflet-popup-close-button{width:32px;height:32px;font-size:22px;line-height:30px}
 html.theme-wb .place-map,html.theme-wb .map-frame{filter:none}
 @media(max-width:600px){.map-frame{height:65vh;min-height:340px}.place-map{height:260px}}
+
+/* Отступы между блоками формы и раскрывающийся блок «Какие данные мы собираем». */
+.form-actions{margin-top:20px}
+.pd-note summary{list-style:none;gap:10px}
+.pd-note summary::-webkit-details-marker{display:none}
+.pd-note summary::before{content:'';flex:none;width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s;margin-right:4px}
+.pd-note[open] summary::before{transform:rotate(45deg)}
+/* Разбор «сливающихся» мест: воздух между полями и кнопками, заметные блоки и метки. */
+.comments form .btn{margin-top:14px}
+.topic-grid{gap:12px}
+.opts{gap:12px}
+.map-page .sec-head{margin-bottom:20px;gap:16px}
+.pd-note{background:#f6f8fc}
+/* программный фокус на заголовке после перехода — без синей рамки (по Tab рамка остаётся у кнопок и ссылок) */
+h1[tabindex="-1"]:focus,h1[tabindex="-1"]:focus-visible{outline:none}
+html.theme-wb .pd-note{background:#000!important}
+/* Карта в контрастных темах: метка без чёрной подложки, номера шагов видны */
+html.theme-wb .geo-pin,html.theme-bw .geo-pin,html.theme-wb .leaflet-marker-icon,html.theme-bw .leaflet-marker-icon{background:transparent!important;border:0!important;box-shadow:none!important}
+html.theme-wb .geo-pin span{background:#fff!important;border-color:#000!important}
+html.theme-bw .geo-pin span{background:#000!important;border-color:#fff!important}
+html.theme-wb .submit-guide li::marker{color:#fff}
+html.theme-bw .submit-guide li::marker{color:#000}
+html.theme-wb .leaflet-control-zoom a,html.theme-bw .leaflet-control-zoom a{text-decoration:none!important}
+.map-page .tabs.map-filter{margin-top:20px}

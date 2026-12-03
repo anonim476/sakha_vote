@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -117,6 +117,9 @@ class Initiative(Base):
     description: Mapped[str] = mapped_column(Text)
     district_id: Mapped[int] = mapped_column(ForeignKey("districts.id"), index=True)
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # место на карте, которое указал автор (широта, долгота); можно поправить до начала работ
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     topic: Mapped[str] = mapped_column(String(20), default=Topic.OTHER.value, server_default=Topic.OTHER.value, index=True)
     status: Mapped[str] = mapped_column(String(32), default=InitiativeStatus.MODERATION.value, index=True)
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

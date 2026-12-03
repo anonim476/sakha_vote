@@ -31,7 +31,7 @@ def seed_demo(db: Session) -> None:
             author_id=residents[0].id, title=item["title"], description=item["description"],
             district_id=districts[item["district"]], status=item["status"], topic=item["topic"],
             created_at=datetime.fromisoformat(item["created_at"]),
-            result_comment=item.get("result_comment"),
+            result_comment=item.get("result_comment"), lat=item.get("lat"), lon=item.get("lon"),
         )
         db.add(idea)
         db.flush()

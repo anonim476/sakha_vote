@@ -73,7 +73,7 @@ def create_idea(payload: InitiativeCreate, user: User = Depends(get_current_user
     else:
         check_limits(db, user)
     status = InitiativeStatus.DRAFT.value if payload.draft else InitiativeStatus.MODERATION.value
-    idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, topic=payload.topic.value, status=status)
+    idea = Initiative(author_id=user.id, district_id=payload.district_id, title=payload.title, description=payload.description, topic=payload.topic.value, status=status, lat=payload.lat, lon=payload.lon)
     db.add(idea)
     set_photos(db, idea, "problem", photo_list(payload))
     db.flush()
@@ -144,6 +144,7 @@ def resubmit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(
     set_photos(db, idea, "problem", photo_list(payload))
     idea.topic = payload.topic.value
     idea.district_id = payload.district_id
+    idea.lat, idea.lon = payload.lat, payload.lon
     idea.possible_duplicate_of = find_duplicate(db, idea)
     add_event(db, idea.id, "resubmitted", user.id)
     idea.status = InitiativeStatus.MODERATION.value
@@ -166,18 +167,24 @@ def own_idea(db: Session, idea_id: int, user: User) -> Initiative:
 FULL_EDIT = (InitiativeStatus.DRAFT.value, InitiativeStatus.REVISION.value)
 REMODERATE = (InitiativeStatus.SUPPORT.value, InitiativeStatus.READY_FOR_SURVEY.value)
 PHOTOS_ONLY = (InitiativeStatus.VOTING.value, InitiativeStatus.IN_PROGRESS.value, InitiativeStatus.COMPLETED.value)
+LOCATION_LOCKED = (InitiativeStatus.IN_PROGRESS.value, InitiativeStatus.COMPLETED.value)
 
 
 @router.put("/{idea_id}/edit", response_model=InitiativeOut)
 def edit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Правка автором. Черновик, доработка и первые 30 минут на проверке — любые поля.
     Сбор поддержки — текст, округ и тема возвращают идею на проверку и обнуляют поддержку; фото меняются свободно.
-    После начала голосования — только фото."""
+    После начала голосования — только фото. Место на карте — свободно до начала работ."""
     idea = own_idea(db, idea_id, user)
     if not db.get(District, payload.district_id):
         raise HTTPException(status_code=404, detail="District not found")
     changed = (payload.title, payload.description, payload.district_id, payload.topic.value) != (idea.title, idea.description, idea.district_id, idea.topic)
     photos = photo_list(payload)
+    # место на карте автор поправляет без повторной проверки, но только до начала работ
+    moved = (payload.lat, payload.lon) != (idea.lat, idea.lon)
+    photos_changed = photos != [p.url for p in idea.photos if p.kind == "problem"]
+    if moved and idea.status in LOCATION_LOCKED:
+        raise HTTPException(status_code=409, detail="The place can be changed only before work starts")
     if idea.status in FULL_EDIT or idea.editable_until:
         mode = "full"
     elif idea.status in REMODERATE:
@@ -186,9 +193,15 @@ def edit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(get_
         if changed:
             raise HTTPException(status_code=409, detail="Only photos can be changed after voting has started")
         mode = "photos"
+    elif moved and not changed and not photos_changed and idea.status == InitiativeStatus.MODERATION.value:
+        mode = "location"  # идея уже у модератора: поправить можно только место
     else:
         raise HTTPException(status_code=409, detail="This initiative cannot be edited now")
     set_photos(db, idea, "problem", photos)
+    if moved:
+        idea.lat, idea.lon = payload.lat, payload.lon
+        if mode != "full":
+            add_event(db, idea.id, "location_updated", user.id)
     if mode in ("full", "remoderate"):
         idea.title, idea.description, idea.district_id, idea.topic = payload.title, payload.description, payload.district_id, payload.topic.value
         if idea.status != InitiativeStatus.DRAFT.value:
@@ -199,7 +212,7 @@ def edit_idea(idea_id: int, payload: InitiativeCreate, user: User = Depends(get_
         idea.status = InitiativeStatus.MODERATION.value
         idea.sent_at = utcnow()
         add_event(db, idea.id, "edited_remoderation", user.id, str(removed))
-    elif mode == "photos":
+    elif mode == "photos" and photos_changed:
         add_event(db, idea.id, "photos_updated", user.id)
     db.commit()
     db.refresh(idea)

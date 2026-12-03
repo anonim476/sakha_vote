@@ -2,7 +2,7 @@ from datetime import datetime
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .models import Topic
 
@@ -72,6 +72,15 @@ class InitiativeCreate(BaseModel):
     topic: Topic = Topic.OTHER
     # сохранить как черновик: идея не уходит модератору, её видит только автор
     draft: bool = False
+    # место на карте: точка внутри городского округа Якутск (с запасом); обе координаты или ни одной
+    lat: float | None = Field(default=None, ge=61.5, le=62.6)
+    lon: float | None = Field(default=None, ge=128.5, le=130.6)
+
+    @model_validator(mode="after")
+    def both_coordinates(self):
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("Give both lat and lon or neither")
+        return self
 
 
 class DeletionRequestIn(BaseModel):
@@ -96,6 +105,8 @@ class InitiativeOut(ORMModel):
     description: str
     district_id: int
     photo_url: str | None
+    lat: float | None = None
+    lon: float | None = None
     topic: str
     status: str
     reject_reason: str | None

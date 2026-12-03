@@ -1,5 +1,5 @@
 // «Мои идеи» в профиле: все идеи жителя с действиями по этапу —
-// править, отправить, удалить (до публикации) или запросить удаление (после).
+// править, отправить, удалить (до публикации) или запросить удаление (после); место на карте — до начала работ.
 (function () {
   var Views = window.Views = window.Views || {};
   var LABEL = { draft: 'status.draft', moderation: 'status.moderation', revision: 'status.revision', rejected: 'status.rejected',
@@ -18,10 +18,14 @@
     } else if (i.status === 'moderation' && i.editableUntil) {
       out.push(button('now', i.id, 'idea.sendNow', 'p'));
       out.push(link('#/edit/' + i.id, 'my.edit'));
+    } else if (i.status === 'moderation') {
+      out.push(link('#/edit/' + i.id, 'my.place'));
     } else if (i.status === 'rejected') {
       out.push(link('#/resubmit/' + i.id, 'idea.resubmit', 'p'));
     } else if (i.status === 'support' || i.status === 'ready') {
       out.push(link('#/edit/' + i.id, 'my.edit'));
+    } else if (i.status === 'voting') {
+      out.push(link('#/edit/' + i.id, 'my.photosPlace'));
     } else if (i.status !== 'moderation') {
       out.push(link('#/edit/' + i.id, 'my.addPhotos'));
     }

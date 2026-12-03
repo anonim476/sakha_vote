@@ -997,3 +997,50 @@ def test_result_comment_of_done_idea_is_translated(client, login, monkeypatch):
         db.commit()
     item = client.post("/api/translations", json={"ids": [idea_id], "lang": "sah"}).json()["items"][0]
     assert item["result_comment"] == "[sah] Фонари поставили"
+
+
+def test_idea_place_is_saved_and_can_be_moved_until_work_starts(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    body = {**IDEA, "district_id": 1}
+    # без места — по-прежнему можно; одна координата без другой — нельзя
+    assert client.get(f"/api/ideas/{idea_id}").json()["lat"] is None
+    assert client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 62.03}, headers=author).status_code == 422
+    # точка за пределами Якутска не принимается
+    assert client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 55.75, "lon": 37.62}, headers=author).status_code == 422
+    # сбор поддержки: место меняется без повторной проверки, в истории — отметка
+    res = client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 62.0281, "lon": 129.7326}, headers=author)
+    assert res.status_code == 200, res.text
+    one = client.get(f"/api/ideas/{idea_id}").json()
+    assert (one["lat"], one["lon"], one["status"]) == (62.0281, 129.7326, "support")
+    assert one["events"][-1]["kind"] == "location_updated"
+    assert [i for i in client.get("/api/ideas").json() if i["id"] == idea_id][0]["lat"] == 62.0281
+    # чужой автор место не меняет
+    other = login(NEIGHBOUR)
+    assert client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 62.0, "lon": 129.7}, headers=other).status_code == 403
+    # после начала работ место закреплено
+    from app.database import SessionLocal
+    from app.models import Initiative
+    with SessionLocal() as db:
+        db.get(Initiative, idea_id).status = "in_progress"
+        db.commit()
+    moved = client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 62.01, "lon": 129.70}, headers=author)
+    assert moved.status_code == 409
+    # фото после начала работ по-прежнему можно добавить, если место не трогать
+    same = client.put(f"/api/ideas/{idea_id}/edit", json={**body, "lat": 62.0281, "lon": 129.7326, "photos": ["/uploads/a.jpg"]}, headers=author)
+    assert same.status_code == 200, same.text
+
+
+def test_place_can_be_fixed_while_idea_waits_for_moderator(client, login):
+    author = login(RESIDENT, district_id=1)
+    idea_id = client.post("/api/ideas", json={**IDEA, "lat": 62.02, "lon": 129.70}, headers=author).json()["id"]
+    client.post(f"/api/ideas/{idea_id}/send", headers=author)
+    # окно правки закрыто: текст менять нельзя, а место — можно
+    assert client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "title": "Другое название"}, headers=author).status_code == 409
+    res = client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "lat": 62.03, "lon": 129.71}, headers=author)
+    assert res.status_code == 200 and res.json()["lat"] == 62.03
+
+
+def test_new_idea_with_place(client, login):
+    author = login(RESIDENT, district_id=1)
+    res = client.post("/api/ideas", json={**IDEA, "district_id": 1, "lat": 62.0281, "lon": 129.7326}, headers=author)
+    assert res.status_code == 201 and (res.json()["lat"], res.json()["lon"]) == (62.0281, 129.7326)

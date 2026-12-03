@@ -23,6 +23,9 @@
     var limit = (options && options.limit) || 0;
     var title = embedded ? 'h2' : 'h1';
     var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [] };
+    // #/ideas?district=<код> — например, переход с карты
+    var fromUrl = options && options.params && options.params.get('district');
+    if (fromUrl && !limit) state.district = fromUrl;
 
     function tabsHtml() {
       return STATUSES.map(function (s) {

@@ -1019,3 +1019,29 @@ html.fs-150 .profile-layout>.profile-links,html.fs-150 .profile-layout>.profile-
 @media(min-width:601px){html[lang=sah] .navbar .nav a{padding:0 clamp(4px,.75vw,12px)}}
 @media(min-width:601px) and (max-width:940px){html[lang=sah] .navbar .nav a{padding:0 4px}}
 @media(min-width:1101px){html[lang=sah] .navbar .nav a{font-size:17px}}
+
+/* Карта (Leaflet): общая карта, выбор места в форме, мини-карта идеи. */
+.map-frame{height:min(72vh,720px);min-height:420px}
+.map-box{width:100%;height:100%}
+.map-filter{margin:16px 0 8px}
+.map-filter .tab{display:inline-flex;align-items:center;gap:8px}
+.map-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.map-legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin:12px 0 4px;font-size:15px;color:var(--mut)}
+.map-legend>span{display:inline-flex;align-items:center;gap:8px}
+.lg-line{display:inline-block;width:28px;border-top:3px solid #2D3A89}
+.lg-line.dashed{border-top-style:dashed}
+.map-pop{display:grid;gap:6px;min-width:180px;font:15px/1.35 Roboto,Arial,sans-serif}
+.map-pop .badge{justify-self:start}
+.map-pop a{font-weight:700}
+.place-map{height:320px;border-radius:12px;overflow:hidden;border:1px solid var(--frame);background:#e9edf3;margin-top:8px}
+.place-map.small{height:240px}
+.place-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:8px}
+.place-row .hint{margin:0}
+.idea-place{margin:24px 0}
+.idea-place h2{font-size:22px;margin:0 0 4px}
+.geo-pin{background:none;border:0}
+.geo-pin span{display:block;width:28px;height:28px;margin:0 auto;border-radius:50% 50% 50% 0;background:var(--pin);transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.leaflet-container{font:inherit}
+.leaflet-container a.leaflet-popup-close-button{width:32px;height:32px;font-size:22px;line-height:30px}
+html.theme-wb .place-map,html.theme-wb .map-frame{filter:none}
+@media(max-width:600px){.map-frame{height:65vh;min-height:340px}.place-map{height:260px}}

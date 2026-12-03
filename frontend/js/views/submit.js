@@ -30,13 +30,15 @@
     if (idea.status === 'draft') return 'draft';
     if (idea.status === 'revision') return 'revision';
     if (idea.status === 'moderation' && idea.editableUntil) return 'window';
+    // идея уже у модератора: можно поправить только место на карте
+    if (idea.status === 'moderation') return 'place';
     if (idea.status === 'support' || idea.status === 'ready') return 'published';
     if (idea.status === 'voting' || idea.status === 'work' || idea.status === 'done') return 'photos';
     return null;
   }
 
   var TITLE = { 'new': 'submit.title', draft: 'edit.titleDraft', revision: 'edit.titleRevision', window: 'edit.title',
-    published: 'edit.title', photos: 'edit.titlePhotos', resubmit: 'resubmit.title' };
+    published: 'edit.title', photos: 'edit.titlePhotos', place: 'edit.titlePlace', resubmit: 'resubmit.title' };
   // [действие, ключ подписи, основная ли кнопка]
   var BUTTONS = {
     'new': [['send', 'submit.send', true], ['draft', 'submit.saveDraft']],
@@ -45,6 +47,7 @@
     window: [['save', 'submit.save', true]],
     published: [['save', 'submit.save', true]],
     photos: [['save', 'submit.savePhotos', true]],
+    place: [['save', 'submit.savePlace', true]],
     resubmit: [['send', 'submit.send', true]]
   };
 
@@ -79,11 +82,15 @@
   };
 
   function renderForm(view, user, existing, mode, toLogin) {
-    var locked = mode === 'photos';
+    var locked = mode === 'photos' || mode === 'place';
+    // место на карте можно менять до начала работ; округ по метке подставляется, пока его смена не требует повторной проверки
+    var placeLocked = !!existing && (existing.status === 'work' || existing.status === 'done');
+    var autoDistrict = ['new', 'draft', 'revision', 'window', 'resubmit'].indexOf(mode) >= 0;
     var note = mode === 'revision' ? '<div class="alert warn" style="margin:20px 0 0"><span ' + UI.i18n('idea.revision', { reason: existing.rejectReason || '' }) + '></span></div>'
       : mode === 'resubmit' ? '<div class="alert err" style="margin:20px 0 0"><span ' + UI.i18n('idea.rejected', { reason: existing.rejectReason || '' }) + '></span></div>'
       : mode === 'published' ? '<p class="note" style="margin-top:20px"><span class="t-sm" ' + UI.i18n('submit.remoderate') + '></span></p>'
-      : locked ? '<p class="note" style="margin-top:20px"><span class="t-sm" ' + UI.i18n('submit.onlyPhotos') + '></span></p>' : '';
+      : mode === 'place' ? '<p class="note" style="margin-top:20px"><span class="t-sm" ' + UI.i18n('submit.onlyPlace') + '></span></p>'
+      : locked ? '<p class="note" style="margin-top:20px"><span class="t-sm" ' + UI.i18n(placeLocked ? 'submit.onlyPhotos' : 'submit.photosPlace') + '></span></p>' : '';
     var dis = locked ? ' disabled' : '';
 
     view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap"><form class="card" novalidate>' +
@@ -98,7 +105,13 @@
         field('sb-title', 'submit.name', '<input class="inp" id="sb-title" maxlength="200"' + dis + '>') +
         field('sb-desc', 'submit.desc', '<textarea class="inp ta" id="sb-desc" maxlength="2000"' + dis + '></textarea>', 'submit.descHint') +
         field('sb-district', 'submit.district', '<select class="sel" id="sb-district" style="width:100%"' + dis + '></select>', 'submit.districtHint') +
-        '<div class="fld"><label for="sb-photo" ' + UI.i18n('submit.photos') + '></label>' +
+        '<div class="fld place-fld"><span class="fw" id="sb-place-label" ' + UI.i18n('place.label') + '></span>' +
+          '<p class="hint" id="sb-place-hint" ' + UI.i18n(placeLocked ? 'place.locked' : 'place.hint') + '></p>' +
+          '<div class="place-map" id="sb-map" role="application" aria-labelledby="sb-place-label" aria-describedby="sb-place-hint"></div>' +
+          '<div class="place-row"><p class="hint" id="sb-place-text" role="status"></p>' +
+            (placeLocked ? '' : '<button class="btn s" type="button" id="sb-place-clear" hidden ' + UI.i18n('place.clear') + '></button>') + '</div>' +
+        '</div>' +
+        '<div class="fld"' + (mode === 'place' ? ' hidden' : '') + '><label for="sb-photo" ' + UI.i18n('submit.photos') + '></label>' +
           '<input class="file-inp" id="sb-photo" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="sb-photo-hint">' +
           '<p class="hint" id="sb-photo-hint" ' + UI.i18n('submit.photoHint') + '></p>' +
           '<ul class="photo-list" id="sb-photos"></ul>' +
@@ -139,7 +152,73 @@
         }).join('') + '</optgroup>';
       }).join('');
       districtSel.value = saved && saved.districtId ? saved.districtId : existing ? existing.districtId : user.districtId;
+      if (placeReady) placeReady();
     }).catch(function () {});
+
+    // — место на карте: щелчок ставит метку, метку можно перетащить; «Убрать метку» — без места —
+    var place = saved && saved.place !== undefined ? saved.place
+      : existing && existing.lat != null ? { lat: existing.lat, lon: existing.lon } : null;
+    var placeText = view.querySelector('#sb-place-text');
+    var placeClear = view.querySelector('#sb-place-clear');
+    var placeMap = null, placeMarker = null, placeReady = null;
+    function placeSay(key, params, warn) {
+      placeText.setAttribute('data-i18n', key);
+      placeText.setAttribute('data-i18n-params', JSON.stringify(params || {}));
+      placeText.classList.toggle('error-text', !!warn);
+      UI.apply(placeText);
+    }
+    function describePlace(fromUser) {
+      if (placeClear) placeClear.hidden = !place;
+      if (!place) { placeSay(placeLocked ? 'place.none' : 'place.empty'); return; }
+      var code = placeMap && placeMap.geojson ? Geo.districtAt(placeMap.geojson, place.lat, place.lon) : null;
+      if (!code) { placeSay('place.inside', { district: '' }); return; }
+      if (code !== districtSel.value && autoDistrict && fromUser) {
+        districtSel.value = code;
+        keep();
+        placeSay('place.autoDistrict', { district: UI.districtName(code) });
+      } else if (code !== districtSel.value && districtSel.value) {
+        placeSay('place.otherDistrict', { district: UI.districtName(code) }, true);
+      } else {
+        placeSay('place.inside', { district: UI.districtName(code) });
+      }
+    }
+    function setPlace(latlng, fromUser) {
+      var code = placeMap.geojson ? Geo.districtAt(placeMap.geojson, latlng.lat, latlng.lng) : 'any';
+      if (!code) {
+        // вне городского округа метку не ставим
+        placeSay('place.outside', null, true);
+        if (placeMarker && place) placeMarker.setLatLng([place.lat, place.lon]);
+        return;
+      }
+      place = { lat: Math.round(latlng.lat * 1e6) / 1e6, lon: Math.round(latlng.lng * 1e6) / 1e6 };
+      if (!placeMarker) {
+        placeMarker = placeMap.L.marker([place.lat, place.lon], { icon: Geo.pin(placeMap.L), draggable: !placeLocked, keyboard: false }).addTo(placeMap.map);
+        placeMarker.on('dragend', function () { setPlace(placeMarker.getLatLng(), true); });
+      } else {
+        placeMarker.setLatLng([place.lat, place.lon]);
+      }
+      describePlace(fromUser);
+      keep();
+    }
+    if (placeClear) placeClear.addEventListener('click', function () {
+      place = null;
+      if (placeMarker) { placeMarker.remove(); placeMarker = null; }
+      describePlace();
+      keep();
+    });
+    districtSel.addEventListener('change', function () { describePlace(false); });
+    Geo.map(view.querySelector('#sb-map'), { zoom: 12, scrollWheelZoom: false }).then(function (m) {
+      if (!view.isConnected) { m.map.remove(); return; }
+      placeMap = m;
+      if (!placeLocked) m.map.on('click', function (e) { setPlace(e.latlng, true); });
+      placeReady = function () {
+        if (place) return;
+        // без метки — карта на округе идеи
+        m.borders && m.borders.eachLayer(function (l) { if (l.feature.properties.id === districtSel.value) m.map.fitBounds(l.getBounds(), { padding: [10, 10] }); });
+      };
+      if (place) { setPlace({ lat: place.lat, lng: place.lon }, false); m.map.setView([place.lat, place.lon], 15); }
+      else { describePlace(); if (districtSel.value) placeReady(); }
+    }).catch(function () { placeSay('place.mapError', null, true); });
 
     // — фото: уже загруженные (url) и новые файлы с устройства (file) —
     var photos = PHOTO_MEMO[draftKey] || (existing ? existing.photos : []).map(function (url) { return { url: url, preview: url }; });
@@ -188,13 +267,13 @@
 
     // каждое изменение формы сразу запоминается
     function keep() {
-      if (locked) return;
       var topic = form.querySelector('input[name=sb-topic]:checked');
       remember(draftKey, {
         topic: topic && topic.value,
         title: view.querySelector('#sb-title').value,
         description: view.querySelector('#sb-desc').value,
         districtId: districtSel.value || null,
+        place: place,
         consent: view.querySelector('#sb-consent').checked
       });
     }
@@ -217,7 +296,9 @@
         topic: topic && topic.value,
         title: view.querySelector('#sb-title').value.trim(),
         description: view.querySelector('#sb-desc').value.trim(),
-        districtId: districtSel.value || user.districtId
+        districtId: districtSel.value || user.districtId,
+        lat: place ? place.lat : null,
+        lon: place ? place.lon : null
       };
     }
     function valid(idea) {

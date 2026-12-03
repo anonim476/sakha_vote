@@ -46,6 +46,8 @@ def upgrade_schema() -> None:
     add_column("initiatives", "possible_duplicate_of", "INTEGER")
     add_column("initiatives", "deletion_requested_at", "DATETIME")
     add_column("initiatives", "deletion_reason", "TEXT")
+    add_column("initiatives", "lat", "FLOAT")
+    add_column("initiatives", "lon", "FLOAT")
     migrate_single_photos()
     if inspect(engine).has_table("initiatives"):
         from .models import OLD_TOPICS

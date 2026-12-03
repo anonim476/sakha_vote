@@ -27,7 +27,9 @@
           }
         ]
       },
-      "topic": "urban"
+      "topic": "urban",
+      "lat": 61.96536,
+      "lon": 129.62493
     },
     {
       "title": "Ремонт проезда между домами 8 и 10",
@@ -36,7 +38,9 @@
       "status": "support",
       "created_at": "2026-11-20T09:00:00+09:00",
       "supports": 2,
-      "topic": "roads_utilities"
+      "topic": "roads_utilities",
+      "lat": 61.96736,
+      "lon": 129.62893
     },
     {
       "title": "Остановка с обогревом на Пригородном шоссе",
@@ -45,7 +49,9 @@
       "status": "support",
       "created_at": "2026-11-18T09:00:00+09:00",
       "supports": 1,
-      "topic": "roads_utilities"
+      "topic": "roads_utilities",
+      "lat": 61.9859,
+      "lon": 129.7031
     },
     {
       "title": "Детская площадка во дворе школы",
@@ -54,7 +60,9 @@
       "status": "in_progress",
       "created_at": "2026-10-02T09:00:00+09:00",
       "supports": 3,
-      "topic": "urban"
+      "topic": "urban",
+      "lat": 62.08882,
+      "lon": 129.74329
     },
     {
       "title": "Расчистка тротуаров у школы",
@@ -84,7 +92,9 @@
           }
         ]
       },
-      "topic": "roads_utilities"
+      "topic": "roads_utilities",
+      "lat": 62.02352,
+      "lon": 129.64902
     },
     {
       "title": "Пандус у поликлиники на ул. Курашова",
@@ -92,7 +102,9 @@
       "district": "Центральный округ",
       "status": "support",
       "created_at": "2026-11-24T09:00:00+09:00",
-      "topic": "sport_social"
+      "topic": "sport_social",
+      "lat": 62.03645,
+      "lon": 129.72497
     },
     {
       "title": "Урны и скамейки в сквере у школы",
@@ -100,7 +112,9 @@
       "district": "Автодорожный округ",
       "status": "moderation",
       "topic": "urban",
-      "created_at": "2026-11-28T09:00:00+09:00"
+      "created_at": "2026-11-28T09:00:00+09:00",
+      "lat": 61.96335,
+      "lon": 129.62093
     },
     {
       "title": "Пешеходный переход у детского сада",
@@ -109,7 +123,9 @@
       "status": "ready_for_survey",
       "topic": "roads_utilities",
       "created_at": "2026-11-12T09:00:00+09:00",
-      "supports": 3
+      "supports": 3,
+      "lat": 62.09082,
+      "lon": 129.74729
     },
     {
       "title": "Расчистка снега на пешеходной дорожке к школе",
@@ -118,7 +134,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-14T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 62.03552,
+      "lon": 129.75406
     },
     {
       "title": "Освещение пешеходного перехода у остановки",
@@ -127,7 +145,9 @@
       "status": "support",
       "topic": "urban",
       "created_at": "2026-11-15T09:00:00+09:00",
-      "supports": 2
+      "supports": 2,
+      "lat": 62.03442,
+      "lon": 129.69522
     },
     {
       "title": "Теплая остановка у проходной предприятия",
@@ -136,7 +156,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-16T09:00:00+09:00",
-      "supports": 0
+      "supports": 0,
+      "lat": 62.07532,
+      "lon": 129.78072
     },
     {
       "title": "Ремонт тротуара вдоль школы",
@@ -145,7 +167,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-17T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 62.05729,
+      "lon": 129.71809
     },
     {
       "title": "Детская площадка в центре микрорайона",
@@ -154,7 +178,9 @@
       "status": "support",
       "topic": "urban",
       "created_at": "2026-11-18T09:00:00+09:00",
-      "supports": 2
+      "supports": 2,
+      "lat": 62.35402,
+      "lon": 129.98097
     },
     {
       "title": "Пандус у входа в амбулаторию",
@@ -163,7 +189,9 @@
       "status": "support",
       "topic": "sport_social",
       "created_at": "2026-11-19T09:00:00+09:00",
-      "supports": 0
+      "supports": 0,
+      "lat": 62.12107,
+      "lon": 129.75401
     },
     {
       "title": "Уличное освещение на въезде в село",
@@ -172,7 +200,9 @@
       "status": "support",
       "topic": "urban",
       "created_at": "2026-11-20T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 62.1025,
+      "lon": 129.5326
     },
     {
       "title": "Расчистка дороги к кладбищу и берегу",
@@ -181,7 +211,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-21T09:00:00+09:00",
-      "supports": 0
+      "supports": 0,
+      "lat": 61.8549,
+      "lon": 129.5992
     },
     {
       "title": "Ремонт подъезда к школе",
@@ -190,7 +222,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-22T09:00:00+09:00",
-      "supports": 2
+      "supports": 2,
+      "lat": 62.2513,
+      "lon": 129.8758
     },
     {
       "title": "Остановка и навес для школьного автобуса",
@@ -199,7 +233,9 @@
       "status": "support",
       "topic": "roads_utilities",
       "created_at": "2026-11-23T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 61.907,
+      "lon": 129.6369
     },
     {
       "title": "Компьютерный класс в районной библиотеке",
@@ -208,7 +244,9 @@
       "status": "support",
       "topic": "education",
       "created_at": "2026-11-24T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 62.05929,
+      "lon": 129.72209
     },
     {
       "title": "Вечера родных языков в библиотеке",
@@ -217,7 +255,9 @@
       "status": "support",
       "topic": "culture",
       "created_at": "2026-11-25T09:00:00+09:00",
-      "supports": 2
+      "supports": 2,
+      "lat": 62.02552,
+      "lon": 129.65302
     },
     {
       "title": "Хоккейная коробка во дворе",
@@ -226,7 +266,9 @@
       "status": "support",
       "topic": "sport_social",
       "created_at": "2026-11-26T09:00:00+09:00",
-      "supports": 2
+      "supports": 2,
+      "lat": 62.03753,
+      "lon": 129.75806
     },
     {
       "title": "Ярмарка местных фермеров по выходным",
@@ -235,7 +277,9 @@
       "status": "support",
       "topic": "economy",
       "created_at": "2026-11-27T09:00:00+09:00",
-      "supports": 1
+      "supports": 1,
+      "lat": 62.1045,
+      "lon": 129.5366
     }
   ]
 }

@@ -77,6 +77,19 @@
       gallery(idea.resultPhotos, null, UI.t('ba.after')) + '</section>';
   }
 
+  // место на карте: мини-карта, ссылка на общую карту; автору — «Изменить место», пока не начались работы
+  var PLACE_EDITABLE = ['draft', 'revision', 'moderation', 'support', 'ready', 'voting'];
+  function placeHtml(idea, own) {
+    var canMove = own && PLACE_EDITABLE.indexOf(idea.status) >= 0;
+    if (idea.lat == null) {
+      return canMove ? '<p class="idea-place-empty"><a href="#/edit/' + idea.id + '" ' + UI.i18n('place.add') + '></a></p>' : '';
+    }
+    return '<section class="idea-place" aria-labelledby="idea-place-h"><h2 id="idea-place-h" ' + UI.i18n('place.title') + '></h2>' +
+      '<div class="place-map small" id="idea-map" role="img" ' + UI.i18nAria('place.title') + '></div>' +
+      '<p class="row" style="gap:16px;margin-top:8px"><a href="#/map?idea=' + idea.id + '" ' + UI.i18n('place.onMap') + '></a>' +
+        (canMove ? '<a href="#/edit/' + idea.id + '" ' + UI.i18n('place.change') + '></a>' : '') + '</p></section>';
+  }
+
   Views.idea = function (view, ctx) {
     var id = Number(ctx.args.id);
     var alive = true;
@@ -100,6 +113,7 @@
                 '<button type="button" class="link-btn" data-mt ' + UI.i18n('mt.original') + '></button></p>' +
               '<p class="mut t-sm">' + UI.esc(UI.districtName(idea.districtId) + ' · ' + UI.formatDate(idea.date)) + ' · <span ' + UI.i18n('idea.author', { name: idea.authorName || '' }) + '></span></p>' +
               '<p class="idea-text" id="idea-text">' + UI.esc(idea.description) + '</p>' +
+              placeHtml(idea, own) +
               resultHtml(idea) +
             '</article>' +
             '<aside class="idea-side">' +
@@ -110,6 +124,19 @@
         '</div></section>';
       UI.apply(view);
       translate(idea);
+      showPlace(idea);
+    }
+    // мини-карта с местом идеи
+    var placeMap = null;
+    function showPlace(idea) {
+      if (placeMap) { placeMap.remove(); placeMap = null; }
+      var el = view.querySelector('#idea-map');
+      if (!el || idea.lat == null) return;
+      Geo.map(el, { zoom: 15, center: [idea.lat, idea.lon], scrollWheelZoom: false }).then(function (m) {
+        if (!alive || !el.isConnected) { m.map.remove(); return; }
+        placeMap = m.map;
+        m.L.marker([idea.lat, idea.lon], { icon: Geo.pin(m.L, Geo.STATUS_COLOR[idea.status]), keyboard: false }).addTo(m.map);
+      }).catch(function () { el.hidden = true; });
     }
     // перевод названия и описания на язык интерфейса; «Показать оригинал» переключает обратно
     var current = null;
@@ -172,6 +199,6 @@
     });
     message('common.loading');
     load();
-    return function () { alive = false; document.removeEventListener('langchange', onLang); };
+    return function () { alive = false; document.removeEventListener('langchange', onLang); if (placeMap) placeMap.remove(); };
   };
 })();

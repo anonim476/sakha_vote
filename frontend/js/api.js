@@ -115,6 +115,8 @@
       editableUntil: raw.editable_until,
       authorId: raw.author_id,
       photos: (raw.photos || []).filter(function (p) { return p.kind === 'problem'; }).map(function (p) { return p.url; }),
+      lat: raw.lat == null ? null : raw.lat,
+      lon: raw.lon == null ? null : raw.lon,
       resultPhotos: (raw.photos || []).filter(function (p) { return p.kind === 'result'; }).map(function (p) { return p.url; }),
       possibleDuplicateOf: raw.possible_duplicate_of,
       deletionRequestedAt: raw.deletion_requested_at,
@@ -228,6 +230,8 @@
       description: idea.description,
       district_id: idOf(list, idea.districtId),
       photos: idea.photos || (idea.photoUrl ? [idea.photoUrl] : []),
+      lat: idea.lat == null ? null : idea.lat,
+      lon: idea.lon == null ? null : idea.lon,
       topic: idea.topic || 'other',
       draft: !!idea.draft
     };

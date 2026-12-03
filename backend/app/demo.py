@@ -1,12 +1,12 @@
 """Демо-инициативы и опрос для пустой базы."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import District, Initiative, Support, Survey, SurveyOption, SurveyStatus, User, Vote
+from .models import add_event, District, Initiative, Support, Survey, SurveyOption, SurveyStatus, User, Vote
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "demo_Yakutsk.json"
 
@@ -35,6 +35,14 @@ def seed_demo(db: Session) -> None:
         )
         db.add(idea)
         db.flush()
+        # история для показа: этапы, через которые идея уже прошла
+        chain = ["created", "approved", "support_reached", "voting_started", "voting_closed", "in_progress", "completed"]
+        reached = {"moderation": 1, "support": 2, "ready_for_survey": 3, "voting": 4, "in_progress": 6, "completed": 7}.get(item["status"], 1)
+        if item["status"] == "in_progress" and not item.get("survey"):
+            chain = ["created", "approved", "support_reached", "in_progress"]
+            reached = 4
+        for step, kind in enumerate(chain[:reached]):
+            add_event(db, idea.id, kind, at=idea.created_at + timedelta(days=step * 3))
         db.add_all([Support(user_id=user.id, idea_id=idea.id) for user in residents[: item.get("supports", 0)]])
         poll = item.get("survey")
         if not poll:

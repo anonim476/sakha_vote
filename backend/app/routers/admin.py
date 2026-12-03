@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import get_db
 from ..deps import require_moderator
-from ..models import District, Initiative, InitiativeStatus, ModerationAction, Comment, CommentReport, Survey, SurveyOption, SurveyStatus, User, UserRole, Vote
-from ..schemas import ActionOut, AdminCommentOut, CommentHideIn, CloseSurveyOut, InitiativeOut, ModerateIn, RoleUpdateIn, StatusUpdateIn, SurveyCreate, SurveyOut, UserOut, UserPage
+from ..ideas_common import set_photos
+from ..models import add_event, BallotEvent, District, Initiative, InitiativeStatus, ModerationAction, Comment, CommentReport, Support, Survey, SurveyOption, SurveyStatus, Topic, User, UserRole, Vote, utcnow
+from ..schemas import ActionOut, AdminCommentOut, AdminIdeaOut, BallotOut, BallotsOut, CommentHideIn, CloseSurveyOut, DeletionDecisionIn, InitiativeOut, ModerateIn, RevisionIn, RoleUpdateIn, StatusUpdateIn, SurveyCreate, SurveyOut, UserOut, UserPage
+from .auth import masked_phone
 
 router = APIRouter(prefix="/api/admin", tags=["moderation"])
 
@@ -72,7 +74,31 @@ def list_actions(limit: int = Query(default=30, ge=1, le=100), _: User = Depends
     return result
 
 
-@router.get("/moderation/queue", response_model=list[InitiativeOut])
+def admin_ideas(db: Session, ideas: list[Initiative]) -> list[AdminIdeaOut]:
+    """Добавить к идеям то, что нужно модератору: поддержку, автора, его идеи за сутки, дубль."""
+    ids = [i.id for i in ideas]
+    counts = dict(db.execute(select(Support.idea_id, func.count(Support.id)).where(Support.idea_id.in_(ids)).group_by(Support.idea_id)).all())
+    surveys = dict(db.execute(select(Survey.idea_id, Survey.id).where(Survey.status == SurveyStatus.ACTIVE.value, Survey.idea_id.in_(ids))).all())
+    since = utcnow() - timedelta(days=1)
+    today = dict(db.execute(
+        select(Initiative.author_id, func.count(Initiative.id))
+        .where(Initiative.author_id.in_({i.author_id for i in ideas}), Initiative.created_at >= since, Initiative.status != InitiativeStatus.DRAFT.value)
+        .group_by(Initiative.author_id)
+    ).all())
+    dup_ids = {i.possible_duplicate_of for i in ideas if i.possible_duplicate_of}
+    titles = dict(db.execute(select(Initiative.id, Initiative.title).where(Initiative.id.in_(dup_ids))).all()) if dup_ids else {}
+    threshold = get_settings().support_threshold
+    return [
+        AdminIdeaOut.model_validate(idea).model_copy(update={
+            "support_count": counts.get(idea.id, 0), "support_threshold": threshold, "survey_id": surveys.get(idea.id),
+            "author_phone": idea.author.phone, "author_today": today.get(idea.author_id, 0),
+            "duplicate_title": titles.get(idea.possible_duplicate_of), "deletion_reason": idea.deletion_reason,
+        })
+        for idea in ideas
+    ]
+
+
+@router.get("/moderation/queue", response_model=list[AdminIdeaOut])
 def moderation_queue(_: User = Depends(require_moderator), db: Session = Depends(get_db)):
     # идея попадает к модератору после окна правки или когда автор отправил её сам
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=get_settings().edit_window_minutes)
@@ -80,7 +106,115 @@ def moderation_queue(_: User = Depends(require_moderator), db: Session = Depends
         Initiative.status == InitiativeStatus.MODERATION.value,
         or_(Initiative.sent_at.is_not(None), Initiative.created_at <= cutoff),
     ).order_by(Initiative.created_at)
-    return list(db.scalars(query))
+    return admin_ideas(db, list(db.scalars(query)))
+
+
+@router.get("/ideas", response_model=list[AdminIdeaOut])
+def all_ideas(
+    status: str = "", q: str = "", district_id: int | None = None, topic: Topic | None = None, deletion: bool = False,
+    _: User = Depends(require_moderator), db: Session = Depends(get_db),
+):
+    """Все идеи кроме черновиков и удалённых: фильтр по статусу, округу, теме, поиск по тексту, запросы удаления."""
+    query = select(Initiative).where(Initiative.status.not_in((InitiativeStatus.DRAFT.value, InitiativeStatus.DELETED.value)))
+    if status:
+        query = query.where(Initiative.status.in_(status.split(",")))
+    if district_id:
+        query = query.where(Initiative.district_id == district_id)
+    if topic:
+        query = query.where(Initiative.topic == topic.value)
+    if deletion:
+        query = query.where(Initiative.deletion_requested_at.is_not(None))
+    ideas = list(db.scalars(query.order_by(Initiative.created_at.desc())))
+    needle = q.strip().lower()
+    if needle:
+        # SQLite lower() не знает кириллицу, поэтому поиск по тексту — в Python
+        ideas = [i for i in ideas if needle in f"{i.title} {i.description}".lower()]
+    return admin_ideas(db, ideas)
+
+
+def cancel_surveys(db: Session, moderator: User, idea: Initiative, reason: str) -> None:
+    """Голосование по идее отменяется: голоса остаются в базе для проверки, но итогов нет."""
+    for survey in db.scalars(select(Survey).where(Survey.idea_id == idea.id, Survey.status == SurveyStatus.ACTIVE.value)):
+        survey.status = SurveyStatus.CANCELLED.value
+        survey.closed_at = utcnow()
+        log_action(db, moderator, "survey", survey.id, "cancel", reason)
+
+
+RETURNABLE = (
+    InitiativeStatus.MODERATION.value, InitiativeStatus.SUPPORT.value, InitiativeStatus.READY_FOR_SURVEY.value,
+    InitiativeStatus.VOTING.value, InitiativeStatus.IN_PROGRESS.value, InitiativeStatus.COMPLETED.value,
+)
+
+
+@router.post("/ideas/{idea_id}/revision", response_model=AdminIdeaOut)
+def return_for_revision(idea_id: int, payload: RevisionIn, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Вернуть автору на доработку на любом этапе. Поддержка обнуляется, идущее голосование отменяется."""
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if idea.status not in RETURNABLE:
+        raise HTTPException(status_code=409, detail="This initiative cannot be returned for revision")
+    if idea.editable_until:
+        raise HTTPException(status_code=409, detail="The author can still edit this initiative")
+    reason = " ".join(payload.reason.split())
+    cancel_surveys(db, moderator, idea, reason)
+    removed = db.query(Support).filter(Support.idea_id == idea.id).delete()
+    idea.status = InitiativeStatus.REVISION.value
+    idea.reject_reason = reason
+    idea.moderator_id = moderator.id
+    idea.moderated_at = utcnow()
+    add_event(db, idea.id, "revision", moderator.id, reason)
+    log_action(db, moderator, "initiative", idea.id, "revision", reason + (f" (снято подписей: {removed})" if removed else ""))
+    db.commit()
+    db.refresh(idea)
+    return admin_ideas(db, [idea])[0]
+
+
+@router.post("/ideas/{idea_id}/deletion", response_model=AdminIdeaOut)
+def decide_deletion(idea_id: int, payload: DeletionDecisionIn, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Решение по запросу автора удалить опубликованную идею. Отказ — с причиной, её увидит автор."""
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if not idea.deletion_requested_at or idea.status == InitiativeStatus.DELETED.value:
+        raise HTTPException(status_code=409, detail="There is no deletion request")
+    reason = " ".join((payload.reason or "").split()) or None
+    if payload.approve:
+        cancel_surveys(db, moderator, idea, "deleted")
+        idea.status = InitiativeStatus.DELETED.value
+        add_event(db, idea.id, "deleted", moderator.id, reason)
+        log_action(db, moderator, "initiative", idea.id, "delete_approved", reason)
+    else:
+        if not reason:
+            raise HTTPException(status_code=422, detail="A reason is required to decline")
+        idea.deletion_requested_at = None
+        idea.deletion_reason = None
+        add_event(db, idea.id, "deletion_declined", moderator.id, reason)
+        log_action(db, moderator, "initiative", idea.id, "delete_declined", reason)
+    db.commit()
+    db.refresh(idea)
+    return admin_ideas(db, [idea])[0]
+
+
+@router.get("/surveys/{survey_id}/ballots", response_model=BallotsOut)
+def survey_ballots(survey_id: int, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Голоса по аккаунтам: номер со скрытыми цифрами, округ, вариант и время; отменённые отдельно. Просмотр пишется в журнал."""
+    survey = db.get(Survey, survey_id)
+    if not survey:
+        raise HTTPException(status_code=404, detail="Survey not found")
+    options = {o.id: o.text for o in survey.options}
+
+    def row(user: User, option_id: int | None, at: datetime) -> BallotOut:
+        return BallotOut(voter=masked_phone(user.phone), district=user.district.name if user.district else None, option=options.get(option_id), created_at=at)
+
+    active = [row(user, vote.option_id, vote.created_at) for vote, user in db.execute(
+        select(Vote, User).join(User, User.id == Vote.user_id).where(Vote.survey_id == survey.id).order_by(Vote.created_at))]
+    cancelled = [row(user, event.option_id, event.created_at) for event, user in db.execute(
+        select(BallotEvent, User).join(User, User.id == BallotEvent.user_id)
+        .where(BallotEvent.survey_id == survey.id, BallotEvent.action == "unvote").order_by(BallotEvent.created_at))]
+    log_action(db, moderator, "survey", survey.id, "view_ballots")
+    db.commit()
+    return BallotsOut(survey_id=survey.id, active=active, cancelled=cancelled)
 
 
 def comment_out(comment: Comment, db: Session) -> AdminCommentOut:
@@ -140,6 +274,7 @@ def moderate_idea(idea_id: int, payload: ModerateIn, moderator: User = Depends(r
     idea.reject_reason = payload.reason if payload.decision == "reject" else None
     if payload.topic:
         idea.topic = payload.topic.value
+    add_event(db, idea.id, "approved" if payload.decision == "approve" else "rejected", moderator.id, payload.reason)
     log_action(db, moderator, "initiative", idea.id, payload.decision, payload.reason)
     db.commit()
     db.refresh(idea)
@@ -172,6 +307,7 @@ def create_survey(payload: SurveyCreate, moderator: User = Depends(require_moder
     db.add(survey)
     if idea:
         idea.status = InitiativeStatus.VOTING.value
+        add_event(db, idea.id, "voting_started", moderator.id, payload.title)
         log_action(db, moderator, "initiative", idea.id, "start_survey")
     db.commit()
     db.refresh(survey)
@@ -194,6 +330,9 @@ def close_survey(survey_id: int, moderator: User = Depends(require_moderator), d
         idea = db.get(Initiative, survey.idea_id)
         if idea and idea.status == InitiativeStatus.VOTING.value:
             idea.status = InitiativeStatus.IN_PROGRESS.value
+            won = db.get(SurveyOption, winner).text if winner else None
+            add_event(db, idea.id, "voting_closed", moderator.id, won)
+            add_event(db, idea.id, "in_progress", moderator.id)
         log_action(db, moderator, "survey", survey.id, "close", f"winning_option_id={winner}")
     db.commit()
     return CloseSurveyOut(survey_id=survey.id, status=survey.status, winning_option_id=winner, message="Survey closed; initiative moved to in progress")
@@ -211,10 +350,21 @@ def update_idea_status(idea_id: int, payload: StatusUpdateIn, moderator: User = 
     }
     if idea.status not in allowed[payload.status]:
         raise HTTPException(status_code=409, detail=f"Cannot move initiative from {idea.status} to {payload.status}")
-    if payload.status == InitiativeStatus.COMPLETED.value and not payload.result_photo_url:
+    data = payload.model_dump(exclude_unset=True)
+    result_photos = data.pop("result_photos", None)
+    if result_photos is None and "result_photo_url" in data:
+        result_photos = [data["result_photo_url"]] if data["result_photo_url"] else []
+    data.pop("result_photo_url", None)
+    has_photo = bool(result_photos) if result_photos is not None else any(p.kind == "result" for p in idea.photos)
+    if payload.status == InitiativeStatus.COMPLETED.value and not has_photo:
         raise HTTPException(status_code=422, detail="result_photo_url is required for completion")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    before = idea.status
+    for field, value in data.items():
         setattr(idea, field, value)
+    if result_photos is not None:
+        set_photos(db, idea, "result", result_photos)
+    kind = payload.status if before != payload.status else "progress_updated"
+    add_event(db, idea.id, kind, moderator.id, payload.result_comment)
     log_action(db, moderator, "initiative", idea.id, payload.status, payload.result_comment)
     db.commit()
     db.refresh(idea)

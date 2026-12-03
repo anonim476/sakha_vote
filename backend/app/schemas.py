@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Topic
@@ -19,6 +21,8 @@ class VerifyCodeIn(BaseModel):
     district_id: int | None = None
     # подтверждение «мне исполнилось 18 лет» при первой регистрации
     adult: bool = False
+    # согласие на обработку персональных данных: обязательно при регистрации, дата сохраняется
+    consent: bool = False
 
 
 class ProfileIn(BaseModel):
@@ -37,6 +41,7 @@ class UserOut(ORMModel):
     role: str
     district_locked_until: datetime | None = None
     display_name: str | None = None
+    consent_at: datetime | None = None
 
 class UserPage(BaseModel):
     items: list[UserOut]
@@ -53,12 +58,35 @@ class TokenOut(BaseModel):
     user: UserOut
 
 
+PHOTO_PATTERN = "^(https?://|/uploads/)[^\\s\"<>]*$"
+PhotoUrl = Annotated[str, Field(max_length=500, pattern=PHOTO_PATTERN)]
+
+
 class InitiativeCreate(BaseModel):
     title: str = Field(min_length=3, max_length=200)
     description: str = Field(min_length=10, max_length=2000)
     district_id: int
-    photo_url: str | None = Field(default=None, max_length=500, pattern="^(https?://|/uploads/)[^\\s\"<>]*$")
+    photo_url: str | None = Field(default=None, max_length=500, pattern=PHOTO_PATTERN)
+    # несколько фото (порядок важен, первое — обложка); если не передано, берётся photo_url
+    photos: list[PhotoUrl] | None = Field(default=None, max_length=5)
     topic: Topic = Topic.OTHER
+    # сохранить как черновик: идея не уходит модератору, её видит только автор
+    draft: bool = False
+
+
+class DeletionRequestIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class PhotoOut(ORMModel):
+    url: str
+    kind: str
+
+
+class EventOut(ORMModel):
+    kind: str
+    comment: str | None
+    created_at: datetime
 
 
 class InitiativeOut(ORMModel):
@@ -78,10 +106,49 @@ class InitiativeOut(ORMModel):
     created_at: datetime
     updated_at: datetime
     editable_until: datetime | None = None
+    photos: list[PhotoOut] = []
+    possible_duplicate_of: int | None = None
+    deletion_requested_at: datetime | None = None
     support_count: int = 0
     support_threshold: int = 0
     supported: bool = False
     survey_id: int | None = None
+
+
+class InitiativeDetail(InitiativeOut):
+    author_name: str
+    events: list[EventOut] = []
+
+
+class AdminIdeaOut(InitiativeOut):
+    """Идея для модератора: автор, его активность за сутки, возможный дубль и запрос удаления."""
+
+    author_phone: str = ""
+    author_today: int = 0
+    duplicate_title: str | None = None
+    deletion_reason: str | None = None
+
+
+class RevisionIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+class DeletionDecisionIn(BaseModel):
+    approve: bool
+    reason: str | None = Field(default=None, max_length=2000)
+
+
+class BallotOut(BaseModel):
+    voter: str  # номер со скрытыми цифрами
+    district: str | None
+    option: str | None
+    created_at: datetime
+
+
+class BallotsOut(BaseModel):
+    survey_id: int
+    active: list[BallotOut]
+    cancelled: list[BallotOut]
 
 
 class CommentIn(BaseModel):
@@ -179,6 +246,7 @@ class SurveyOut(ORMModel):
     status: str
     options: list[SurveyOptionOut]
     voted_option_id: int | None = None
+    votes_total: int = 0
 
 
 class VoteIn(BaseModel):
@@ -210,7 +278,8 @@ class StatusUpdateIn(BaseModel):
     status: str = Field(pattern="^(in_progress|completed)$")
     assignee: str | None = None
     deadline: datetime | None = None
-    result_photo_url: str | None = Field(default=None, max_length=500, pattern="^(https?://|/uploads/)[^\\s\"<>]*$")
+    result_photo_url: str | None = Field(default=None, max_length=500, pattern=PHOTO_PATTERN)
+    result_photos: list[PhotoUrl] | None = Field(default=None, max_length=5)
     result_comment: str | None = None
 
 
@@ -219,3 +288,19 @@ class CloseSurveyOut(BaseModel):
     status: str
     winning_option_id: int | None
     message: str
+
+
+class NotificationOut(BaseModel):
+    id: int
+    idea_id: int
+    idea_title: str
+    kind: str
+    comment: str | None
+    created_at: datetime
+    unread: bool
+
+
+class NotificationsOut(BaseModel):
+    unread: int
+    items: list[NotificationOut]
+

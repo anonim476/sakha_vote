@@ -37,7 +37,10 @@ class UserRole(StrEnum):
 
 
 class InitiativeStatus(StrEnum):
+    DRAFT = "draft"  # черновик: видит только автор
     MODERATION = "moderation"
+    REVISION = "revision"  # модератор вернул автору на доработку
+    DELETED = "deleted"  # удалена: скрыта отовсюду, данные сохранены для аудита
     REJECTED = "rejected"
     SUPPORT = "support"
     READY_FOR_SURVEY = "ready_for_survey"
@@ -77,6 +80,10 @@ class User(Base):
     district_id: Mapped[int | None] = mapped_column(ForeignKey("districts.id"), nullable=True)
     district_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     adult_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # когда житель согласился на обработку персональных данных (152-ФЗ)
+    consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # до какого момента уведомления прочитаны
+    notifications_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     display_name: Mapped[str | None] = mapped_column(String(60), nullable=True)
     role: Mapped[str] = mapped_column(String(20), default=UserRole.USER.value)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -120,10 +127,14 @@ class Initiative(Base):
     deadline: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     result_photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     result_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    possible_duplicate_of: Mapped[int | None] = mapped_column(ForeignKey("initiatives.id"), nullable=True)
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    deletion_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
     author: Mapped[User] = relationship(foreign_keys=[author_id])
     district: Mapped[District] = relationship()
+    photos: Mapped[list["IdeaPhoto"]] = relationship(order_by="IdeaPhoto.position", cascade="all, delete-orphan")
 
     @property
     def editable_until(self) -> datetime | None:
@@ -218,3 +229,47 @@ class CommentReport(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     reason: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class IdeaPhoto(Base):
+    """Фото идеи: kind=problem — как сейчас, kind=result — результат работ."""
+
+    __tablename__ = "idea_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    idea_id: Mapped[int] = mapped_column(ForeignKey("initiatives.id"), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    kind: Mapped[str] = mapped_column(String(10), default="problem")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class IdeaEvent(Base):
+    """Публичная история идеи: создана, принята, набрала поддержку, голосование, в работе, реализована…"""
+
+    __tablename__ = "idea_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    idea_id: Mapped[int] = mapped_column(ForeignKey("initiatives.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class BallotEvent(Base):
+    """Журнал голосов и поддержки, включая отменённые: для проверки прозрачности голосования."""
+
+    __tablename__ = "ballot_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    action: Mapped[str] = mapped_column(String(12))  # vote, unvote, support, unsupport
+    survey_id: Mapped[int | None] = mapped_column(ForeignKey("surveys.id"), nullable=True, index=True)
+    option_id: Mapped[int | None] = mapped_column(ForeignKey("survey_options.id"), nullable=True)
+    idea_id: Mapped[int | None] = mapped_column(ForeignKey("initiatives.id"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+def add_event(db, idea_id: int, kind: str, actor_id: int | None = None, comment: str | None = None, at: datetime | None = None) -> None:
+    db.add(IdeaEvent(idea_id=idea_id, kind=kind, actor_id=actor_id, comment=comment, created_at=at or utcnow()))

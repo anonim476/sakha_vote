@@ -21,11 +21,11 @@
       if (!list.length) { page('<p class="hint" ' + UI.i18n('ba.empty') + '></p>'); return; }
       page('<div style="display:grid;gap:24px">' + list.map(function (idea) {
         return '<article class="card" style="display:grid;gap:12px">' +
-            '<h2 style="font-size:22px">' + UI.esc(idea.title) + '</h2>' +
+            '<h2 style="font-size:22px"><a href="#/idea/' + idea.id + '">' + UI.esc(idea.title) + '</a></h2>' +
             '<p class="mut t-sm" ' + UI.i18n('dist.' + idea.districtId) + '></p>' +
             '<div class="ba">' +
-              '<div><p class="fw" ' + UI.i18n('ba.before') + '></p><p class="mut t-md">' + UI.esc(idea.description) + '</p></div>' +
-              '<div><p class="fw" ' + UI.i18n('ba.after') + '></p>' + photo(idea.resultPhoto, 'ba.noPhoto') +
+              '<div><p class="fw" ' + UI.i18n('ba.before') + '></p>' + photo((idea.photos || [])[0], 'ba.noPhoto') + '<p class="mut t-md clamp">' + UI.esc(idea.description) + '</p></div>' +
+              '<div><p class="fw" ' + UI.i18n('ba.after') + '></p>' + photo((idea.resultPhotos || [])[0] || idea.resultPhoto, 'ba.noPhoto') +
                 (idea.resultComment ? '<p class="mut t-md">' + UI.esc(idea.resultComment) + '</p>' : '') + '</div>' +
             '</div>' +
           '</article>';

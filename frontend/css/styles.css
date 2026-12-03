@@ -51,8 +51,8 @@ button,select,textarea,input:not([type=radio]):not([type=checkbox]){font:inherit
 .badge{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:600}
 .b-info{background:#E6F0FA;color:var(--link)}.b-gold{background:var(--blue);color:#fff}.b-gray{background:#EEF0F4;color:#46546F}.b-work{background:#E9EBF7;color:#2D3A89}.b-ok{background:#E6F4EA;color:#14652E}
 .note{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:12px;background:var(--sky)}
-.alert{display:flex;gap:12px;align-items:center;padding:16px;border-radius:12px;border-left:6px solid #1B7F3B;background:#E6F4EA;color:#14532B;font-weight:600;margin-bottom:24px}
-.alert.err{border-left-color:var(--err);background:#FCEAE8;color:#7A1812}
+.alert{display:flex;gap:12px;align-items:center;padding:16px;border-radius:12px;border:1px solid #9DCBAA;background:#E6F4EA;color:#14532B;font-weight:600;margin-bottom:24px}
+.alert.err{border-color:#E3A29C;background:#FCEAE8;color:#7A1812}
 
 /* Вкладки, сетки */
 .tabs{display:flex;gap:24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -688,3 +688,256 @@ html.fs-125 .mod-side,html.fs-150 .mod-side{position:static;max-height:none}
 /* выпадающие списки не шире экрана (раньше min-width 260px выталкивал их при крупном шрифте) */
 .sel{max-width:100%}
 @media (max-width:600px){.sel{min-width:0}}
+
+
+/* Двухуровневая шапка городского портала и панорама Якутска. */
+.civic-header .c{max-width:1280px;display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:16px;min-height:112px;padding-top:14px;padding-bottom:14px;align-items:center}
+.civic-header .brand{min-width:0;gap:12px}
+.civic-header .brand img{height:64px;flex-shrink:0}
+.civic-header .org{font-size:13px}.civic-header .bs{font-size:14px}.civic-header .bt{font-size:24px}
+.header-panorama{align-self:stretch;min-height:72px;background-image:linear-gradient(90deg,#fff 0%,rgba(255,255,255,.12) 30%,rgba(255,255,255,.12) 70%,#fff 100%),url('../assets/yakutsk-panorama.webp');background-size:100% 100%,cover;background-position:center,center 76%;border-radius:8px}
+.civic-header .header-tools{display:flex;align-items:center;gap:10px;background:transparent;border:0;flex-wrap:wrap;justify-content:flex-end}
+.civic-header .header-tools .tool.a11y{padding:0 6px;border:0;border-radius:8px;max-width:245px;text-align:left;line-height:1.2}
+.civic-header .header-tools .tool.a11y .ico{flex-shrink:0}
+.civic-header .header-tools #auth-link{margin:0;min-width:76px;padding:0 14px;justify-content:center;background:var(--blue);color:#fff;border-radius:8px;text-decoration:none;white-space:nowrap}
+.civic-header #auth-link .full{display:none}.civic-header #auth-link .short{display:inline}
+.civic-header .header-tools .lang{gap:0}.civic-header .header-tools .lang .tool{padding:0 5px;min-width:48px}
+.intro{background-color:#25334e;background-image:linear-gradient(90deg,rgba(15,25,49,.88),rgba(15,25,49,.63) 60%,rgba(15,25,49,.40)),url('../assets/yakutsk-panorama.webp');background-size:cover;background-position:center,center 66%;padding-top:64px;padding-bottom:64px}
+.intro-grid>div:first-child h1,.intro-grid>div:first-child .lead{color:#fff}
+.intro-grid>div:first-child .btn.p{border-color:#fff}
+.intro-grid>div:first-child :focus-visible{outline-color:#fff}
+.intro .poll-panel{box-shadow:0 8px 28px rgba(0,0,0,.16)}
+@media(max-width:1050px){.civic-header .c{grid-template-columns:1fr auto;gap:12px}.header-panorama{display:none}.civic-header .header-tools .tool.a11y{max-width:200px}}
+@media(max-width:800px){.civic-header .c{grid-template-columns:1fr;gap:8px;padding-top:12px;padding-bottom:8px}.civic-header .header-tools{justify-content:flex-start;gap:6px}.civic-header .brand .bs{display:block}.civic-header .brand img{height:48px}.civic-header .bt{font-size:20px}.civic-header .header-tools #auth-link{margin-left:auto}.intro{padding:32px 0 40px;background-position:center,center 65%;background-image:linear-gradient(rgba(15,25,49,.76),rgba(15,25,49,.83)),url('../assets/yakutsk-panorama.webp')}}
+@media(max-width:600px){.civic-header .header-tools .tool.a11y{max-width:none;padding:0 6px}.civic-header .header-tools .tool.a11y .short{font-size:13px}.civic-header .header-tools .lang .tool{font-size:14px;padding:0 4px;min-width:42px}.civic-header .header-tools #auth-link{min-width:64px;padding:0 8px}.civic-header .header-tools{gap:4px}.civic-header .org{font-size:12px}.civic-header .bs{font-size:12px}.intro{padding:24px 0 28px}}
+html.theme-bw .header-panorama,html.theme-wb .header-panorama{display:none}
+html.theme-bw .civic-header .c,html.theme-wb .civic-header .c{grid-template-columns:1fr auto}
+html.theme-bw .intro,html.theme-wb .intro{background-image:none;background-color:var(--bg2)}
+
+
+@media(max-width:800px){html.theme-bw .civic-header .c,html.theme-wb .civic-header .c{grid-template-columns:1fr}}
+
+.header-panorama{background-image:linear-gradient(90deg,#fff,transparent 24%,transparent 76%,#fff),url("../assets/yakutsk-header.webp");background-position:center,center 62%}.intro{background-image:linear-gradient(90deg,rgba(15,25,49,.85),rgba(15,25,49,.35) 65%,rgba(15,25,49,.12)),url("../assets/yakutsk-panorama.webp")}
+
+/* Мобильная навигация поверх страницы, без сдвига контента. */
+.drawer-head,.menu-shade{display:none}
+@media(max-width:800px){
+ .menu-shade:not([hidden]){display:block;position:fixed;inset:0;background:rgba(15,23,42,.55)!important;z-index:1000}
+ .navbar .nav,.navbar .nav.open{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;position:fixed;inset:0 auto 0 0;width:min(82vw,360px);height:100%;height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:#fff;color:var(--blue);padding:16px 12px max(16px,env(safe-area-inset-bottom));z-index:1001;transform:translateX(-100%);visibility:hidden;transition:transform .28s ease,visibility .28s;box-shadow:8px 0 32px #0003}
+ .navbar .nav.open{transform:translateX(0);visibility:visible}
+ .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px 16px;border-bottom:1px solid var(--line);margin-bottom:8px;font-size:1.25rem}
+ .drawer-head button{min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font-size:30px;cursor:pointer}
+ .navbar .nav a{color:var(--blue);border:0;border-radius:10px;padding:12px;min-height:48px;flex-shrink:0;display:flex;align-items:center;gap:12px}
+ .navbar .nav a:hover,.navbar .nav a.cur,.navbar .nav a[aria-current=page]{background:#e9edfa;color:var(--blue)}
+ .navbar .nav :focus-visible{outline-color:var(--blue)}
+ .navbar .nav a::before{content:'';width:20px;height:20px;flex:none;background:currentColor;mask:var(--nav-icon) center/contain no-repeat}
+ .navbar .nav a{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M4 10l8-7 8 7v11h-6v-7h-4v7H4z'/%3E%3C/svg%3E")}
+ .navbar .nav a:not([href='#/']){--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M5 5h14v14H5zM8 9h8M8 13h8'/%3E%3C/svg%3E")}
+ body.drawer-open{overflow:hidden}
+}
+
+/* Единая визуальная система городского портала — все разделы. */
+:root{--ink:#25324c;--mut:#526176;--slate:#25334e;--bg2:#f3f6fb;--frame:#d7dfeb;--line:#e0e6ef;--sky:#e9eefb;--r:12px;--bd:#8290a6}
+html:not(.theme-bw):not(.theme-wb) body{background:#f7f9fc}
+.card,.ncard,.poll-panel,.mod-card,.mod-filter,.stats a,.tasks,.journal,#users-box,.mod-side{border-radius:14px;box-shadow:0 3px 14px rgba(37,50,76,.06)}
+.ncard{overflow:hidden}.ncard .thumb{border-radius:14px 14px 0 0;height:144px}.thumb{border-radius:10px}
+.btn,.inp,.sel,.opt,.chip,.tab,.otp input{border-radius:10px}.btn.s{border-width:1px}.btn.p{box-shadow:0 2px 5px rgba(45,58,137,.12)}
+.inp,.sel,.opt{border-width:1px}.inp:focus,.sel:focus{border-color:var(--blue)}
+.feed-filters{padding:16px;background:#fff;border:1px solid var(--frame);border-radius:14px}.feed-head{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.badge{border-radius:999px;padding:3px 12px;line-height:1.3}.tabs{gap:8px}.tab,.chip{border-width:1px}
+.steps-row{gap:12px;border:0}.steps-row li{background:#fff;border:1px solid var(--frame);border-radius:14px}.steps-row li:last-child{border-right:1px solid var(--frame)}.steps-row li::before{width:36px;height:36px;justify-content:center;border-radius:50%;background:var(--sky);color:var(--blue);font-weight:700;content:counter(step)}
+.dgrid{gap:10px;border:0}.dtile{background:#fff;border:1px solid var(--frame);border-radius:10px;padding:12px}.dtile span{white-space:normal;text-align:right}
+.pb,.rtr{border-radius:999px;overflow:hidden}.pb div,.rbar{border-radius:999px}.modal{border-radius:16px}.ov{overflow-y:auto;padding-bottom:24px}.note,.alert{border-radius:10px}
+.mod-title{background:var(--blue)}.mod-side a{border-radius:9px}.mod-actions{background:#f5f7fb;border-radius:0 0 14px 14px}.stats a{border-top:3px solid var(--blue)}.mod-head{padding:16px 20px;background:#fff;border:1px solid var(--frame);border-radius:14px}.mod-empty{border-radius:14px}
+.err-page .wrap{background:#fff;border:1px solid var(--frame);border-radius:16px;padding:32px;box-shadow:0 3px 14px rgba(37,50,76,.06)}
+.site-footer{background:var(--slate)}
+@media(max-width:800px){.steps-row{grid-template-columns:repeat(2,minmax(0,1fr))}.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.mod-head{padding:14px}.feed-filters{padding:12px}}
+@media(max-width:600px){.steps-row,.dgrid{grid-template-columns:1fr}.card,.poll-panel{padding:16px}.wrap>form.card.gu{padding:0}.err-page .wrap{padding:20px}.ncard .thumb{height:140px}.feed-head{gap:12px}.mod-card-body,.mod-actions{padding:16px}.btn{white-space:normal}.feed-filters{margin-bottom:16px}}
+
+@media(prefers-reduced-motion:reduce){.navbar .nav,.navbar .nav.open{transition:none}}
+
+/* Фотографии Якутска: читаемая надпись и более ясная панорама. */
+.header-panorama{background-position:center,center 100%;background-size:100% 100%,100% auto;background-repeat:no-repeat;background-image:linear-gradient(90deg,#fff,transparent 8%,transparent 92%,#fff),url('../assets/yakutsk-header.webp')}
+html:not(.theme-bw):not(.theme-wb) .intro{background-image:linear-gradient(90deg,rgba(15,25,49,.82),rgba(15,25,49,.64) 35%,rgba(15,25,49,.18) 70%,rgba(15,25,49,.04)),url('../assets/yakutsk-panorama.webp');background-position:center,center 55%}
+@media(max-width:800px){html:not(.theme-bw):not(.theme-wb) .intro{background-image:linear-gradient(rgba(15,25,49,.78),rgba(15,25,49,.68)),url('../assets/yakutsk-panorama.webp')}}
+
+/* Internal page layout — scoped, without changing home or accessibility colors. */
+#view:not([data-page=home]){min-height:55vh}
+html:not(.theme-bw):not(.theme-wb) #view:not([data-page=home]){background:#f3f6fb}
+#view[data-page=profile] .wrap,#view[data-page=login] .wrap{max-width:1100px}
+.profile-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+.profile-links{display:grid;gap:8px}.profile-links a,.profile-links strong{padding:12px;border-radius:8px;display:block}.profile-links strong{background:var(--sky);color:var(--blue)}
+.profile-avatar{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--sky);color:var(--blue);font-size:30px;font-weight:700;margin-bottom:16px}
+.login-layout{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}.login-city{border-radius:16px;background:url('../assets/yakutsk-header.webp') center/cover;min-height:400px}
+#view[data-page=ideas] #feed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#view[data-page=ideas] .idea{display:grid;grid-template-columns: minmax(100px,34%) minmax(0,1fr);gap:10px 16px;align-content:start}
+#view[data-page=ideas] .idea>.thumb{grid-column:1;grid-row:1/span 4;height:100%;min-height:140px;object-fit:cover}
+#view[data-page=ideas] .idea>:not(.thumb){grid-column:2}#view[data-page=ideas] .idea>.foot{grid-column:1/-1}
+#feed-search{width:100%;min-width:0}.feed-filters .fl{flex:1 1 180px;min-width:0}
+.survey-tabs{margin-top:24px}.survey-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.survey-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px}.survey-card>.survey-art{width:100%;height:100%;min-height:120px;object-fit:cover;border-radius:10px;grid-row:1/span 3}.survey-card>.foot{grid-column:1/-1}.survey-card[hidden]{display:none}
+#view[data-page=results] .wrap-wide{max-width:1000px}#view[data-page=results] .res-row{padding:12px 0;border-bottom:1px solid var(--line)}#view[data-page=results] .rtr{height:14px}
+#view[data-page=news] .ncard .thumb{height:180px}#view[data-page=news] .nhead{display:flex;flex-wrap:wrap;gap:6px 12px}#view[data-page=news] .nfoot a{font-weight:700}
+.ba>div{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.ba img{aspect-ratio:16/10;object-fit:contain;background:var(--bg2);margin:10px 0}
+#view[data-page=submit] .wrap{max-width:1100px;display:grid;grid-template-columns:minmax(0,2fr) minmax(230px,1fr);gap:24px;align-items:start}.submit-guide h2{font-size:22px}.submit-guide ol{padding-left:24px;display:grid;gap:18px;margin-top:18px}.submit-guide li::marker{color:var(--blue);font-weight:bold}
+.mod-page .mod-side{position:sticky;top:16px}
+html.theme-bw .login-city,html.theme-wb .login-city{display:none}html.theme-bw .login-layout,html.theme-wb .login-layout{grid-template-columns:1fr}
+@media(max-width:900px){#view[data-page=ideas] #feed-grid,.survey-grid,.profile-layout,.login-layout,#view[data-page=submit] .wrap{grid-template-columns:1fr}.login-city{display:none}.profile-links{grid-template-columns:repeat(2,minmax(0,1fr))}.mod-page .mod-side{position:static}}
+@media(max-width:480px){#view[data-page=ideas] .idea{grid-template-columns:1fr}#view[data-page=ideas] .idea>.thumb{grid-row:auto;height:140px}#view[data-page=ideas] .idea>:not(.thumb){grid-column:1}.survey-card{grid-template-columns:76px minmax(0,1fr)}.profile-links a,.profile-links strong{padding:8px}}
+html.fs-150 #view[data-page=ideas] #feed-grid,html.fs-150 .survey-grid,html.fs-150 .profile-layout,html.fs-150 #view[data-page=submit] .wrap{grid-template-columns:1fr}
+
+/* ===== Шаг 2: несколько фото, кнопки формы, «Мои идеи» ===== */
+.photo-list{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.photo-list li{display:grid;gap:6px}
+.photo-list img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;border:1px solid var(--frame)}
+.photo-list .btn{min-height:var(--tap);padding:0 10px;font-size:15px}
+.form-actions{display:flex;flex-wrap:wrap;gap:12px}
+.form-actions .btn{flex:1 1 220px}
+fieldset[disabled] .opt,.inp:disabled,.sel:disabled{opacity:.65;cursor:not-allowed}
+.my-ideas{margin-top:24px}
+.my-ideas h2{font-size:24px;margin-bottom:12px}
+.my-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.my-row{display:grid;gap:6px;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.my-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.my-head b{color:var(--ink);font-size:18px}
+.my-actions{margin-top:4px}
+.my-ask{display:grid;gap:8px;margin-top:6px}
+@media (max-width:600px){.my-actions .btn,.form-actions .btn{flex:1 1 100%}}
+
+/* ===== Шаг 3: карточки-ссылки, полная карточка идеи, история ===== */
+.idea-link{color:inherit;text-decoration:none;transition:border-color .15s,box-shadow .15s}
+.idea-link:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(35,43,107,.12)}
+.idea-link h2,.idea-link h3{font-size:20px;line-height:1.3;color:var(--ink)}
+.idea-link:hover h2,.idea-link:hover h3{text-decoration:underline;text-underline-offset:3px}
+.idea-link:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+.idea-page{padding:32px 0 64px}
+.idea-layout{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:24px;align-items:start;margin-top:16px}
+.idea-main{display:grid;gap:12px;overflow-wrap:anywhere}
+.idea-main h1{font-size:30px}
+.idea-text{white-space:pre-line;font-size:18px;color:#333}
+.idea-side{display:grid;gap:16px}
+.idea-side .card{display:grid;gap:10px}
+.idea-own{display:grid;gap:8px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.idea-sub{font-size:20px;margin-bottom:4px}
+.idea-cover{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:12px;background:var(--sky);border:1px solid var(--frame)}
+.gallery{margin:0;display:grid;gap:8px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs button{padding:0;width:72px;height:56px;min-height:0;border:2px solid var(--frame);border-radius:8px;background:none;cursor:pointer;overflow:hidden}
+.thumbs button[aria-current=true]{border-color:var(--blue)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.idea-result{display:grid;gap:10px;margin-top:12px;padding-top:16px;border-top:1px solid var(--line)}
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--frame);display:grid;gap:14px}
+.timeline li{position:relative;display:grid;gap:2px}
+.timeline li::before{content:"";position:absolute;left:-25px;top:6px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--blue)}
+.timeline li:last-child::before{background:var(--blue)}
+.timeline time{font-size:14px;color:var(--mut)}
+.result-list{display:grid;gap:16px;margin-top:24px}
+.result-card{display:grid;gap:8px}
+.news-mini{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:0;border-top:1px solid var(--line)}
+.news-mini li{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--line)}
+.news-mini a{font-weight:600;font-size:18px}
+@media (max-width:900px){.idea-layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.idea-main h1{font-size:24px}.idea-text{font-size:16px}.idea-cover{max-height:260px}.thumbs button{width:60px;height:46px}}
+/* кнопка «Войти» не уходит на отдельную строку на узких телефонах */
+@media (max-width:360px){.civic-header .header-tools .tool.a11y .short{display:none}.civic-header .header-tools .tool.a11y{min-width:var(--tap)}}
+
+/* ===== Шаг 4: панель модератора ===== */
+.mod-thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.mod-thumbs img{display:block;width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--frame)}
+.mod-dup{padding:10px 14px;border-radius:var(--r);background:#FFF6E0;border:1px solid #E9C46A}
+.mod-card .pb{max-width:420px}
+.table-wrap{overflow-x:auto;max-width:100%}
+.ballots{border-collapse:collapse;width:100%;min-width:520px;font-size:16px}
+.ballots caption{text-align:left;font-weight:600;padding:4px 0 8px;color:var(--ink)}
+.ballots th,.ballots td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.ballots th{font-size:14px;color:var(--mut);font-weight:500}
+html.theme-wb .mod-dup{background:#000;border-color:#fff}
+@media (max-width:600px){.mod-thumbs img{width:96px;height:72px}}
+.mod-chips .chip{white-space:normal;max-width:100%;height:auto;min-height:var(--tap);text-align:left}
+
+/* ===== Шаг 5: персональные данные ===== */
+.pd-note{margin:16px 0 0;padding:12px 16px;border:1px solid var(--frame);border-radius:12px;background:#fff}
+.pd-note summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:var(--tap);display:flex;align-items:center}
+.pd-note ul{margin:8px 0 12px;padding-left:20px;display:grid;gap:6px;font-size:16px}
+.pd-note a{display:inline-flex;align-items:center;min-height:var(--tap)}
+.my-data{margin-top:24px}
+.my-data h2{font-size:24px}
+.privacy-page{padding:40px 0 64px}
+.privacy-page h1{font-size:32px;margin-bottom:20px}
+.privacy-page section{margin-top:24px}
+.privacy-page h2{font-size:22px;margin-bottom:8px}
+.privacy-page p{overflow-wrap:anywhere}
+
+/* ===== Шаг 6: уведомления и приложение ===== */
+.civic-header .header-tools .bell{position:relative;justify-content:center;min-width:var(--tap);padding:0;color:var(--ink)}
+.civic-header .header-tools .bell[hidden]{display:none}
+.bell-n{position:absolute;top:2px;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--err);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.bell-n[hidden]{display:none}
+.notes-page{padding:40px 0 64px}
+.notes-page h1{font-size:32px;margin-bottom:20px}
+.notes{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.note-item{display:grid;gap:4px;padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.note-item.unread .fw,.note-item.unread p{color:var(--ink);font-weight:600}
+.note-item time{font-size:14px;color:var(--mut)}
+.note-item .badge{justify-self:start}
+.install-btn{margin-top:12px;background:#fff}
+.install-hint{margin-top:12px;font-size:15px;color:#C9CEDA}
+html.theme-wb .bell-n{background:#fff;color:#000}
+html.theme-bw .bell-n{background:#000;color:#fff}
+
+/* ===== Версия для слабовидящих: выпадающая панель под кнопкой вместо третьей полосы ===== */
+.civic-header .header-tools{position:relative}
+.header-tools .a11y-bar{position:absolute;top:calc(100% + 6px);right:0;z-index:60;width:min(540px,calc(100vw - 32px));padding:16px;background:#fff;border:1px solid var(--frame);border-bottom:1px solid var(--frame);border-radius:12px;box-shadow:0 12px 32px rgba(37,50,76,.18)}
+.header-tools .a11y-bar[hidden]{display:none}
+.civic-header .header-tools .a11y-bar .c{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:none;min-height:0;margin:0;padding:0}
+.header-tools .a11y-bar .a11y-group>span{min-width:140px}
+.header-tools .a11y-reset{justify-self:start;padding:0}
+.civic-header .header-tools .tool.a11y[aria-expanded=true]{background:var(--sky)}
+@media (max-width:600px){.header-tools .a11y-bar .a11y-group>span{min-width:0;width:100%}}
+/* при самом крупном шрифте полоска с панорамой в шапке сжимается до нескольких пикселей — прячем только её, большое фото остаётся */
+html.fs-150 .header-panorama{display:none}
+html.fs-150 .civic-header .c{grid-template-columns:1fr auto}
+@media(max-width:800px){html.fs-150 .civic-header .c{grid-template-columns:1fr}}
+@media(max-width:800px){.header-tools .a11y-bar{left:0;right:0;width:auto}}
+
+/* ===== Полосы прокрутки: тонкие, в цветах сайта (фильтры, темы, разделы панели, таблицы) ===== */
+.tabs,.gtabs,.mod-side ul,.table-wrap,.feed-filters{scrollbar-width:thin;scrollbar-color:#B9C3D4 transparent}
+.tabs::-webkit-scrollbar,.gtabs::-webkit-scrollbar,.mod-side ul::-webkit-scrollbar,.table-wrap::-webkit-scrollbar,.feed-filters::-webkit-scrollbar{height:4px;width:4px}
+.tabs::-webkit-scrollbar-track,.gtabs::-webkit-scrollbar-track,.mod-side ul::-webkit-scrollbar-track,.table-wrap::-webkit-scrollbar-track,.feed-filters::-webkit-scrollbar-track{background:transparent}
+.tabs::-webkit-scrollbar-thumb,.gtabs::-webkit-scrollbar-thumb,.mod-side ul::-webkit-scrollbar-thumb,.table-wrap::-webkit-scrollbar-thumb,.feed-filters::-webkit-scrollbar-thumb{background:#B9C3D4;border-radius:4px}
+.tabs::-webkit-scrollbar-thumb:hover,.gtabs::-webkit-scrollbar-thumb:hover,.mod-side ul::-webkit-scrollbar-thumb:hover{background:var(--bd)}
+@media (max-width:800px){.tabs,.gtabs{padding-bottom:8px!important}}
+
+/* ===== Профиль: меню кабинета ===== */
+.profile-links{display:grid;gap:4px;padding:8px}
+.profile-links a,.profile-links button{display:flex;align-items:center;min-height:var(--tap);padding:0 14px;border:0;border-radius:8px;background:none;color:var(--ink);font:500 17px Roboto,Arial,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+.profile-links a:hover,.profile-links button:hover{background:var(--alt)}
+.profile-links [aria-current=true]{background:var(--sky);color:var(--blue);font-weight:700}
+.profile-avatar svg{display:block}
+@media (max-width:900px){.profile-links{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px}.profile-links::-webkit-scrollbar{display:none}.profile-links a,.profile-links button{flex:none;white-space:nowrap}}
+html.theme-bw .profile-links [aria-current=true]{background:#000!important;color:#fff!important}
+html.theme-wb .profile-links [aria-current=true]{background:#fff!important;color:#000!important}
+
+/* Переключатель «Списком / Схема по округам» и схема округов на странице идей */
+.view-switch{display:inline-flex;border:1px solid var(--frame);border-radius:var(--r);overflow:hidden;margin:0 0 8px}
+.view-switch button{min-height:var(--tap);padding:0 18px;border:0;background:#fff;color:var(--ink);font:600 16px Roboto,Arial,sans-serif;cursor:pointer}
+.view-switch button+button{border-left:1px solid var(--frame)}
+.view-switch button[aria-pressed=true]{background:var(--sky);color:var(--blue)}
+.dmap{display:grid;gap:24px;margin-top:8px}
+.dmap>.hint{max-width:760px}
+.dmap-title{font-size:20px;margin:0 0 12px}
+.dmap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.dmap-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:104px;padding:14px 16px;text-align:left;border:1px solid var(--frame);border-radius:10px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.dmap-tile:hover{border-color:var(--blue)}
+.dmap-tile b{font-size:17px;line-height:1.3}
+.dmap-n{font-size:15px;color:var(--mut)}
+.dmap-sts{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.dmap-st{display:inline-flex;align-items:center;gap:6px}
+.dmap .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dmap .dot.b-info{background:var(--link)}.dmap .dot.b-gold{background:var(--blue)}.dmap .dot.b-work{background:#8C95C9}.dmap .dot.b-ok{background:#2E8B57}
+.dmap-tile.h1{background:#F3F5FC}.dmap-tile.h2{background:#E6EAF8}.dmap-tile.h3{background:#D6DCF3}.dmap-tile.h4{background:#C3CCEE;border-color:#9AA6DA}
+.dmap-tile.h0 .dmap-n{color:#7A8494}
+html.theme-bw .dmap-tile,html.theme-wb .dmap-tile{border-width:2px}
+html.theme-bw .dmap .dot,html.theme-wb .dmap .dot{display:none}
+html.theme-bw .view-switch button[aria-pressed=true],html.theme-wb .view-switch button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+@media (max-width:600px){.dmap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dmap-tile{padding:12px;min-height:0}.dmap-tile b{font-size:15px}.dmap-sts{font-size:13px}.view-switch{display:flex}.view-switch button{flex:1;padding:0 10px}}
+html.fs-150 .dmap-grid{grid-template-columns:1fr}

@@ -11,6 +11,7 @@
       phone: '',
       digits: ['', '', '', ''],
       adult: window.API.adultConfirmed(),
+      consent: window.API.consentGiven(),
       districtId: null,
       groups: [],
       count: 0,
@@ -47,7 +48,23 @@
 
     function adultHtml(id) {
       return '<label class="opt sm consent"><input type="checkbox" id="' + id + '"' + (state.adult ? ' checked' : '') + '><span ' + UI.i18n('login.adult') + '></span></label>' +
-        '<p class="error-text" id="' + id + '-err" role="alert" ' + UI.i18n('login.badAdult') + ' hidden></p>';
+        '<p class="error-text" id="' + id + '-err" role="alert" ' + UI.i18n('login.badAdult') + ' hidden></p>' +
+        '<label class="opt sm consent"><input type="checkbox" id="lg-consent"' + (state.consent ? ' checked' : '') + ' aria-describedby="lg-consent-link"><span ' + UI.i18n('login.consent') + '></span></label>' +
+        '<p class="hint" id="lg-consent-link" style="margin:-8px 0 12px"><a href="#/privacy" ' + UI.i18n('login.consentLink') + '></a></p>' +
+        '<p class="error-text" id="lg-consent-err" role="alert" ' + UI.i18n('login.badConsent') + ' hidden></p>';
+    }
+
+    // обе отметки обязательны и для кода, и для входа через Госуслуги
+    function checksOk() {
+      var adult = view.querySelector('#lg-adult');
+      var consent = view.querySelector('#lg-consent');
+      view.querySelector('#lg-adult-err').hidden = adult.checked;
+      view.querySelector('#lg-consent-err').hidden = consent.checked;
+      if (!adult.checked) { adult.focus(); return false; }
+      if (!consent.checked) { consent.focus(); return false; }
+      state.adult = true;
+      state.consent = true;
+      return true;
     }
 
     function phoneHtml() {
@@ -67,6 +84,7 @@
           '<p class="or" ' + UI.i18n('login.or') + '></p>' +
           '<button class="btn s main blk" type="button" id="lg-esia" ' + UI.i18n('esia.button') + '></button>' +
           '<div class="note" style="margin-top:24px"><span class="t-sm" ' + UI.i18n('login.privacy') + '></span></div>' +
+          window.PD.note('login') +
         '</form>';
     }
 
@@ -167,7 +185,9 @@
     function authedHtml() {
       var user = window.API.auth().user || {};
       return '<div class="card">' +
-          '<h1 style="font-size:30px" ' + UI.i18n('login.title') + '></h1>' +
+          '<div class="profile-avatar" aria-hidden="true">' + (user.displayName ? UI.esc(user.displayName.slice(0, 1).toUpperCase()) :
+            '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>') + '</div>' +
+          '<h1 id="lg-top" style="font-size:30px" ' + UI.i18n('design.account') + '></h1>' +
           '<p class="mut" style="margin-top:12px" ' + UI.i18n('login.who', { phone: UI.formatPhone(user.phone) }) + '></p>' +
           '<p class="mut t-sm" style="margin-top:6px" ' + UI.i18n(user.districtId ? 'login.selected' : 'profile.noDistrict',
             { district: user.districtId ? UI.districtName(user.districtId) : '' }) + '></p>' +
@@ -184,7 +204,17 @@
             '<button class="btn s" type="button" id="lg-district" ' + UI.i18n('profile.change') + (user.lockedUntil ? ' disabled' : '') + '></button>' +
             '<button class="btn s" type="button" id="lg-out" ' + UI.i18n('login.logout') + '></button>' +
           '</div>' +
-        '</div>';
+        '</div>' +
+        '<section class="card my-ideas" id="my-ideas" aria-live="polite"></section>' +
+        '<section class="card my-data" aria-labelledby="my-data-title">' +
+          '<h2 id="my-data-title" ' + UI.i18n('profile.dataTitle') + '></h2>' +
+          window.PD.note('profile') +
+          '<div class="row" style="gap:12px;margin-top:16px">' +
+            '<button class="btn s" type="button" id="lg-export" ' + UI.i18n('profile.export') + '></button>' +
+            '<button class="btn danger" type="button" id="lg-delete" ' + UI.i18n('profile.delete') + '></button>' +
+          '</div>' +
+          '<p class="error-text" id="lg-data-err" role="alert" hidden></p>' +
+        '</section>';
     }
 
     function paint() {
@@ -196,7 +226,11 @@
       view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap">' +
           (authed || state.step !== 'phone' || !ctx.params.get('next') ? '' :
             '<div class="alert" role="status" style="margin-bottom:20px"><span ' + UI.i18n('login.need') + '></span></div>') +
-          inner +
+          (authed ? '<div class="profile-layout"><nav class="card profile-links" ' + UI.i18nAria('design.account') + '>' +
+            '<button type="button" data-goto="lg-top" aria-current="true" ' + UI.i18n('design.account') + '></button>' +
+            '<button type="button" data-goto="my-ideas" ' + UI.i18n('my.title') + '></button>' +
+            '<a href="#/notifications" ' + UI.i18n('note.title') + '></a>' +
+            '<button type="button" data-goto="my-data-title" ' + UI.i18n('profile.dataTitle') + '></button></nav>' + inner + '</div>' : state.step === 'phone' ? '<div class="login-layout"><div class="login-city" aria-hidden="true"></div><div>' + inner + '</div></div>' : inner) +
         '</div></section>';
       UI.apply(view);
       bind(authed);
@@ -209,10 +243,20 @@
 
     function bind(authed) {
       if (authed) {
+        // меню кабинета: прокрутка к разделу на этой же странице
+        [].forEach.call(view.querySelectorAll('[data-goto]'), function (b) {
+          b.addEventListener('click', function () {
+            var target = view.querySelector('#' + b.getAttribute('data-goto'));
+            [].forEach.call(view.querySelectorAll('[data-goto]'), function (x) { x.removeAttribute('aria-current'); });
+            b.setAttribute('aria-current', 'true');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        });
         var go = view.querySelector('#lg-go');
         if (go) go.addEventListener('click', function () { Router.go(next); });
         var change0 = view.querySelector('#lg-district');
         if (change0) change0.addEventListener('click', function () { state.step = 'district'; paint(); });
+        window.Views.myIdeas(view.querySelector('#my-ideas'));
         var nameForm = view.querySelector('#lg-name-form');
         if (nameForm) nameForm.addEventListener('submit', function (e) {
           e.preventDefault();
@@ -223,6 +267,35 @@
           }).catch(function () {
             hint.setAttribute('data-i18n', 'profile.nameError');
             UI.apply(hint);
+          });
+        });
+        var dataErr = view.querySelector('#lg-data-err');
+        function dataProblem() { dataErr.setAttribute('data-i18n', 'common.error'); dataErr.hidden = false; UI.apply(dataErr); }
+        view.querySelector('#lg-export').addEventListener('click', function () {
+          window.API.exportData().then(function (data) {
+            var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'golos-moi-dannye.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          }).catch(dataProblem);
+        });
+        view.querySelector('#lg-delete').addEventListener('click', function () {
+          UI.modal({
+            title: UI.t('profile.deleteTitle'), text: UI.t('profile.deleteText'),
+            actions: [{ label: UI.t('submit.cancel') }, { label: UI.t('profile.deleteConfirm'), primary: true, onClick: function () {
+              window.API.deleteAccount().then(function () {
+                UI.syncHeader();
+                state.step = 'phone';
+                state.phone = '';
+                state.districtId = null;
+                Router.go('#/');
+                UI.modal({ title: UI.t('profile.deleted') });
+              }).catch(dataProblem);
+            } }]
           });
         });
         var out = view.querySelector('#lg-out');
@@ -259,9 +332,7 @@
             inp.focus();
             return;
           }
-          var adult = view.querySelector('#lg-adult');
-          if (!adult.checked) { view.querySelector('#lg-adult-err').hidden = false; adult.focus(); return; }
-          state.adult = true;
+          if (!checksOk()) return;
           submit.disabled = true;
           window.API.requestCode(e164).then(function () {
             submit.disabled = false;
@@ -284,7 +355,7 @@
           });
         });
         var esia = view.querySelector('#lg-esia');
-        if (esia) esia.addEventListener('click', function () { state.step = 'esia'; state.error = ''; paint(); });
+        if (esia) esia.addEventListener('click', function () { if (!checksOk()) return; state.step = 'esia'; state.error = ''; paint(); });
         if (inp) inp.focus();
         return;
       }
@@ -305,7 +376,7 @@
             // демо-стенд возвращает код сам; у модераторов со служебным кодом его нужно ввести
             if (!res.dev_code) { state.step = 'code'; state.digits = ['', '', '', '']; paint(); focusOtp(0); return null; }
             // имя из «учётной записи Госуслуг» становится именем для комментариев, если своего ещё нет
-            return window.API.verifyCode(e164, res.dev_code, true).then(function (r) {
+            return window.API.verifyCode(e164, res.dev_code, true, state.consent).then(function (r) {
               if (r.user && r.user.displayName) return r;
               return window.API.updateProfile(ACCOUNTS[state.esiaAccount].name).then(function (u) { return { user: u }; }).catch(function () { return r; });
             }).then(afterVerify);
@@ -352,7 +423,7 @@
           if (code.length < 4) { focusOtp(code.length); return; }
           var btn = form.querySelector('button[type=submit]');
           btn.disabled = true;
-          window.API.verifyCode(state.phone, code, state.adult).then(function (res) {
+          window.API.verifyCode(state.phone, code, state.adult, state.consent).then(function (res) {
             btn.disabled = false;
             afterVerify(res);
           }).catch(function () {

@@ -49,14 +49,12 @@
   }
 
   function surveyCard(s) {
-    return '<article class="card idea">' +
-        '<div><span class="badge ' + (s.active ? 'b-gold' : 'b-gray') + '" ' +
-          UI.i18n(s.active ? 'vote.badge' : 'poll.closed') + '></span></div>' +
-        '<h2 style="font-size:22px">' + UI.esc(s.question) + '</h2>' +
-        '<p class="mut t-sm">' + untilText(s) + '</p>' +
-        '<div class="foot"><a class="btn ' + (s.active ? 'p' : 's') + ' blk" href="#/vote/' + s.id + '" ' +
-          UI.i18n(s.active ? 'vote.cta' : 'result.title') + '></a></div>' +
-      '</article>';
+    return '<a class="card idea survey-card idea-link" href="#/vote/' + s.id + '" data-active="' + s.active + '">' +
+        '<img class="survey-art" src="assets/topics/urban.svg" alt="">' +
+        '<div><span class="badge ' + (s.active ? 'b-gold' : 'b-gray') + '" ' + UI.i18n(s.active ? 'vote.badge' : 'poll.closed') + '></span></div>' +
+        '<h2>' + UI.esc(s.question) + '</h2>' +
+        '<p class="mut t-sm">' + untilText(s) + (s.endsAt ? ' · ' : '') + '<span ' + UI.i18n('result.total', { n: s.votesTotal }) + '></span></p>' +
+      '</a>';
   }
 
   // Комментарии: читать могут все, писать — вошедшие жители; нарушения скрывает модератор.
@@ -123,7 +121,22 @@
     }).catch(function () { box.innerHTML = ''; });
   }
 
+  // отмена голоса: пока голосование идёт, можно снять голос и проголосовать заново
+  function unvoteHtml(survey) {
+    return '<button class="btn s blk" type="button" data-unvote="' + survey.id + '" style="margin-top:12px" ' + UI.i18n('vote.cancel') + '></button>';
+  }
+
   Views.vote = function (view, ctx) {
+    view.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-unvote]');
+      if (!btn) return;
+      UI.modal({
+        title: UI.t('vote.cancelTitle'), text: UI.t('vote.cancelText'),
+        actions: [{ label: UI.t('submit.cancel') }, { label: UI.t('vote.cancel'), primary: true, onClick: function () {
+          window.API.cancelVote(btn.getAttribute('data-unvote')).then(function () { Router.render(); }).catch(function () { Router.render(); });
+        } }]
+      });
+    });
     var id = ctx.args.id;
     view.innerHTML = loadingHtml();
     UI.apply(view);
@@ -166,7 +179,7 @@
         submit.disabled = true;
 
         window.API.vote(survey.id, Number(checked.value)).then(function (res) {
-          root.innerHTML = resultsHtml(res, 'thanks') + toIdeas();
+          root.innerHTML = resultsHtml(res, 'thanks') + unvoteHtml(survey) + toIdeas();
           UI.apply(root);
         }).catch(function (err) {
           submit.disabled = false;
@@ -235,7 +248,7 @@
 
       if (survey.votedOptionId || closed) {
         window.API.results(survey.id).then(function (res) {
-          body.innerHTML = resultsHtml(res, survey.votedOptionId ? 'voted' : '') + toIdeas();
+          body.innerHTML = resultsHtml(res, survey.votedOptionId ? 'voted' : '') + (closed || !survey.votedOptionId ? '' : unvoteHtml(survey)) + toIdeas();
           UI.apply(body);
         }).catch(function () {
           body.innerHTML = '<div class="alert err" role="alert"><span>' + UI.esc(UI.t('common.error')) + '</span></div>';
@@ -266,10 +279,12 @@
           '<h1 style="font-size:32px" ' + UI.i18n('votes.title') + '></h1>' +
           '<p class="mut" style="margin-top:8px" ' + UI.i18n('votes.lead') + '></p>' +
           (items.length
-            ? '<div class="grid3" style="margin-top:24px">' + items.map(surveyCard).join('') + '</div>'
+            ? '<div class="tabs survey-tabs" role="group">' + ['all','true','false'].map(function(k){return '<button type="button" class="tab'+(k==='all'?' on':'')+'" aria-pressed="'+(k==='all')+'" data-survey-filter="'+k+'" '+UI.i18n(k==='all'?'tab.all':k==='true'?'vote.badge':'poll.closed')+'></button>';}).join('') + '</div><div class="grid3 survey-grid" style="margin-top:24px">' + items.map(surveyCard).join('') + '</div><p class="hint" id="survey-empty" hidden '+UI.i18n('votes.empty')+'></p>'
             : '<p class="hint" style="margin-top:24px" ' + UI.i18n('votes.empty') + '></p>') +
         '</div></section>';
       UI.apply(view);
+      var tabs = view.querySelectorAll('[data-survey-filter]');
+      tabs.forEach(function(b){b.addEventListener('click',function(){var k=b.dataset.surveyFilter; tabs.forEach(function(t){t.classList.toggle('on',t===b);t.setAttribute('aria-pressed',String(t===b));});var count=0;view.querySelectorAll('.survey-card').forEach(function(c){c.hidden=k!=='all'&&c.dataset.active!==k;if(!c.hidden)count++;});view.querySelector('#survey-empty').hidden=!!count;});});
     }).catch(function () {
       view.innerHTML = errorHtml(UI.t('common.error'));
       UI.apply(view);
@@ -289,15 +304,15 @@
             '<h1 style="font-size:32px" ' + UI.i18n('nav.results') + '></h1>' +
             '<p class="mut" style="margin-top:8px" ' + UI.i18n('results.lead') + '></p>' +
             (all.length ? '' : '<p class="hint" style="margin-top:24px" ' + UI.i18n('votes.empty') + '></p>') +
-            all.map(function (x) {
-              return '<article class="card" style="margin-top:24px">' +
+            '<div class="result-list">' + all.map(function (x) {
+              var best = (x.res.options || []).slice().sort(function (p, q) { return q.votes - p.votes; })[0];
+              return '<a class="card result-card idea-link" href="#/vote/' + x.s.id + '">' +
                   '<span class="badge ' + (x.s.active ? 'b-gold' : 'b-gray') + '" ' + UI.i18n(x.s.active ? 'vote.badge' : 'poll.closed') + '></span>' +
-                  '<h2 style="font-size:24px;margin:12px 0 4px">' + UI.esc(x.s.question) + '</h2>' +
-                  '<p class="mut t-sm" style="margin-bottom:20px">' + untilText(x.s) + '</p>' +
-                  resultsHtml(x.res, '', 'h3') +
-                  (x.s.active && !x.s.votedOptionId ? '<a class="btn p blk" style="margin-top:16px" href="#/vote/' + x.s.id + '" ' + UI.i18n('vote.cta') + '></a>' : '') +
-                '</article>';
-            }).join('') +
+                  '<h2>' + UI.esc(x.s.question) + '</h2>' +
+                  '<p class="mut t-sm"><span ' + UI.i18n('result.total', { n: x.res.total || 0 }) + '></span>' + (untilText(x.s) ? ' · ' + untilText(x.s) : '') + '</p>' +
+                  (best && x.res.total ? '<p class="fw" ' + UI.i18n(x.res.final ? 'results.winner' : 'results.leader', { option: best.label, pct: best.pct }) + '></p>' : '') +
+                '</a>';
+            }).join('') + '</div>' +
           '</div></section>';
         UI.apply(view);
       });

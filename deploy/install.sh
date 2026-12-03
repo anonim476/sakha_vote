@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Установка «Голоса Горожанина» на чистый сервер Debian или Ubuntu.
 # Запускать от root из распакованной папки проекта:  bash deploy/install.sh
-# Повторный запуск обновляет код и сохраняет базу данных и настройки.
+# Повторный запуск обновляет код и сохраняет базу данных и настройки; перед обновлением база копируется в /var/lib/golos/backups.
+#
+# HTTPS (по желанию):  DOMAIN=golos.example.ru LE_EMAIL=почта@example.ru bash deploy/install.sh
+#   DOMAIN=auto — адрес вида 203-0-113-5.sslip.io: бесплатный домен по IP-адресу сервера, если своего нет.
+#   Сертификат Let's Encrypt выпускает certbot (запуск скрипта с DOMAIN означает согласие с условиями Let's Encrypt).
+#   Домен запоминается в /etc/golos.env, при следующих запусках HTTPS сохраняется сам.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,7 +21,19 @@ command -v apt-get >/dev/null || { echo "Нужен Debian или Ubuntu." >&2; 
 echo "== Пакеты"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y python3 python3-venv python3-pip nginx ufw fail2ban curl openssl
+apt-get install -y python3 python3-venv python3-pip nginx ufw fail2ban curl openssl sqlite3
+
+IP="$(hostname -I | awk '{print $1}')"
+
+echo "== Резервная копия базы"
+if [ -f "$DATA/demo.db" ]; then
+  mkdir -p "$DATA/backups"
+  STAMP="$(date +%Y%m%d-%H%M%S)"
+  # sqlite3 .backup даёт целостную копию даже во время работы; без него — обычное копирование
+  if command -v sqlite3 >/dev/null; then sqlite3 "$DATA/demo.db" ".backup '$DATA/backups/demo-$STAMP.db'"; else cp "$DATA/demo.db" "$DATA/backups/demo-$STAMP.db"; fi
+  ls -1t "$DATA"/backups/demo-*.db | tail -n +11 | xargs -r rm -f  # хранить 10 последних копий
+  echo "копия: $DATA/backups/demo-$STAMP.db"
+fi
 
 echo "== Код"
 id golos >/dev/null 2>&1 || useradd --system --home-dir "$APP" --shell /usr/sbin/nologin golos
@@ -58,6 +75,16 @@ if ! grep -Eq '^STAFF_CODE=[0-9]{4}$' "$ENV_FILE"; then
   sed -i "s/^STAFF_CODE=.*/STAFF_CODE=${NEW_CODE}/" "$ENV_FILE"
 fi
 grep -q '^UPLOAD_DIR=' "$ENV_FILE" || echo 'UPLOAD_DIR=/var/lib/golos/uploads' >> "$ENV_FILE"
+# лимиты подачи идей (шаг 1); на старых установках строк ещё нет
+grep -q '^MAX_IDEAS_PER_DAY=' "$ENV_FILE" || echo 'MAX_IDEAS_PER_DAY=10' >> "$ENV_FILE"
+grep -q '^MAX_IDEAS_PENDING=' "$ENV_FILE" || echo 'MAX_IDEAS_PENDING=3' >> "$ENV_FILE"
+# домен для HTTPS: из переменной запуска или из прошлой установки
+DOMAIN="${DOMAIN:-$(grep '^GOLOS_DOMAIN=' "$ENV_FILE" | cut -d= -f2 || true)}"
+[ "$DOMAIN" = "auto" ] && DOMAIN="${IP//./-}.sslip.io"
+if [ -n "$DOMAIN" ]; then
+  sed -i '/^GOLOS_DOMAIN=/d' "$ENV_FILE"
+  echo "GOLOS_DOMAIN=$DOMAIN" >> "$ENV_FILE"
+fi
 mkdir -p "$DATA/uploads"
 chown -R golos:golos "$DATA"
 chmod -R a+rX "$APP"
@@ -98,9 +125,28 @@ curl -fsS http://127.0.0.1:8000/health >/dev/null || { echo "Приложени�
 echo "== nginx"
 cp "$SRC/deploy/nginx-golos.conf" /etc/nginx/conf.d/golos.conf
 rm -f /etc/nginx/sites-enabled/default
+if [ -n "$DOMAIN" ]; then
+  sed -i "s/server_name _;/server_name $DOMAIN;/" /etc/nginx/conf.d/golos.conf
+  # браузер запомнит, что сайт открывается только по HTTPS (по HTTP заголовок игнорируется)
+  sed -i 's|    # HSTS|    add_header Strict-Transport-Security "max-age=31536000" always;|' /etc/nginx/conf.d/golos.conf
+fi
 nginx -t
 systemctl enable nginx >/dev/null
 systemctl restart nginx
+
+if [ -n "$DOMAIN" ]; then
+  echo "== HTTPS для $DOMAIN"
+  apt-get install -y certbot python3-certbot-nginx >/dev/null
+  ufw allow 443/tcp >/dev/null || true
+  if [ -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+    # сертификат уже есть: nginx-конфиг заменён новым, поэтому сертификат подключается заново (без нового выпуска)
+    certbot install --nginx --cert-name "$DOMAIN" -d "$DOMAIN" --redirect --non-interactive
+  else
+    if [ -n "${LE_EMAIL:-}" ]; then MAIL=(--email "$LE_EMAIL"); else MAIL=(--register-unsafely-without-email); fi
+    certbot --nginx -d "$DOMAIN" --redirect --agree-tos --non-interactive "${MAIL[@]}"
+  fi
+  nginx -t && systemctl reload nginx
+fi
 
 echo "== Брандмауэр и защита SSH"
 SSH_PORT="$(ss -tnlp 2>/dev/null | awk '/sshd/ {n=split($4,a,":"); print a[n]; exit}')"
@@ -114,9 +160,15 @@ curl -fsS -o /dev/null -w "сайт: HTTP %{http_code}\n" http://127.0.0.1/
 curl -fsS -o /dev/null -w "API:  HTTP %{http_code}\n" http://127.0.0.1/api/districts
 curl -s -o /dev/null -w "404:  HTTP %{http_code}\n" http://127.0.0.1/no-such-page || true
 
-IP="$(hostname -I | awk '{print $1}')"
+if [ -n "$DOMAIN" ]; then
+  curl -fsS -o /dev/null -w "HTTPS: HTTP %{http_code}
+" "https://$DOMAIN/" || echo "HTTPS пока не отвечает: проверьте A-запись домена и порт 443" >&2
+  SITE="https://$DOMAIN"
+else
+  SITE="http://$IP"
+fi
 echo
-echo "Готово. Сайт: http://${IP}/    Модерация: http://${IP}/moderation.html"
+echo "Готово. Сайт: $SITE/    Модерация: $SITE/moderation.html"
 echo "Вход жителя: любой номер, код 1234."
 echo "Вход модератора: ${ADMIN_PHONES%%,*}, код $(grep '^STAFF_CODE=' "$ENV_FILE" | cut -d= -f2)"
 echo "Логи: journalctl -u golos -f"

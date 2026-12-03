@@ -10,21 +10,31 @@
   var VIEWS = {
     overview: { title: 'Обзор', lead: 'Сколько идей на каждом этапе и что требует вашего решения.' },
     queue: { title: 'Идеи на проверке', lead: 'Идеи появляются здесь, когда автор отправил их сам или прошло время на правку (по умолчанию 30 минут). Сначала самые давние.', empty: 'Все идеи проверены.', filter: true },
+    support: { title: 'Сбор поддержки', lead: 'Идеи прошли проверку и собирают подписи соседей. Сначала те, кому осталось меньше всего.', empty: 'Сейчас никто не собирает поддержку.', filter: true },
     ready: { title: 'Готовы к голосованию', lead: 'Идеи набрали поддержку соседей. Запустите голосование или возьмите идею в работу.', empty: 'Пока нет идей, набравших поддержку.', filter: true },
     polls: { title: 'Идут голосования', lead: 'Текущие результаты. После завершения идея переходит в работу при любом результате.', empty: 'Активных голосований нет.' },
     work: { title: 'В работе', lead: 'Назначьте ответственного и срок, а по завершении приложите фото результата.', empty: 'Нет идей в работе.', filter: true },
     done: { title: 'Реализовано', lead: 'Эти идеи видны жителям в разделе «Было — Стало».', empty: 'Пока ничего не реализовано.', filter: true },
+    all: { title: 'Все идеи', lead: 'Все поданные идеи, кроме черновиков и удалённых. Любую можно вернуть автору на доработку.', empty: 'Идей пока нет.', filter: true },
+    deletion: { title: 'Запросы удаления', lead: 'Авторы просят удалить уже опубликованные идеи. Удалить или отказать с причиной — её увидит автор.', empty: 'Запросов нет.', filter: true },
     comments: { title: 'Комментарии', lead: 'Сначала комментарии с жалобами жителей. Нарушение можно скрыть, необоснованные жалобы — отклонить.', empty: 'Комментариев пока нет.' },
     journal: { title: 'Журнал действий', lead: 'Последние решения модераторов: кто, что и когда сделал.', empty: 'Действий пока не было.' },
     users: { title: 'Пользователи и роли', lead: 'Назначать роли может только администратор.' }
   };
+  var STATUS = {
+    moderation: ['На проверке', 'b-gray'], revision: ['На доработке', 'b-late'], rejected: ['Отклонена', 'b-late'], support: ['Сбор поддержки', 'b-info'],
+    ready_for_survey: ['Готова к голосованию', 'b-gold'], voting: ['Голосование', 'b-gold'], in_progress: ['В работе', 'b-work'], completed: ['Реализована', 'b-ok']
+  };
+  var REVISABLE = ['moderation', 'support', 'ready_for_survey', 'voting', 'in_progress', 'completed'];
   var REASONS = ['Не указан точный адрес', 'Такая идея уже подана', 'Вопрос не относится к ведению города', 'Недостаточно описания проблемы'];
   var ACTIONS = {
     approve: 'Идея принята', reject: 'Идея отклонена', start_survey: 'Запущено голосование', close: 'Голосование завершено',
-    in_progress: 'Ход работ обновлён', completed: 'Идея реализована', hide_comment: 'Комментарий скрыт', restore_comment: 'Комментарий возвращён', dismiss_reports: 'Жалобы отклонены'
+    in_progress: 'Ход работ обновлён', completed: 'Идея реализована', revision: 'Возвращена на доработку', cancel: 'Голосование отменено',
+    delete_approved: 'Идея удалена по запросу автора', delete_declined: 'В удалении отказано', view_ballots: 'Просмотр голосов по аккаунтам', hide_comment: 'Комментарий скрыт', restore_comment: 'Комментарий возвращён', dismiss_reports: 'Жалобы отклонены'
   };
   var DONE = {
     approve: 'Идея принята и собирает поддержку.', reject: 'Идея отклонена, автор увидит причину.', start: 'Голосование запущено.',
+    revision: 'Идея возвращена автору на доработку.', duplicate: 'Идея отклонена как дубль.', remove: 'Идея удалена.', keep: 'В удалении отказано, автор увидит причину.',
     close: 'Голосование завершено.', work: 'Идея переведена в работу.', hide: 'Комментарий скрыт.', restore: 'Комментарий возвращён.', dismiss: 'Жалобы отклонены, комментарий остаётся.', save: 'Ход работ сохранён.', complete: 'Идея отмечена реализованной.'
   };
   var SHOW = 5;
@@ -35,7 +45,7 @@
   var data = null;
   var current = 'overview';
   var shown = SHOW;
-  var filter = { q: '', district: '', topic: '' };
+  var filter = { q: '', district: '', topic: '', status: '' };
 
   if (!API.isAuthed()) { location.href = 'index.html#/login'; return; }
 
@@ -88,7 +98,7 @@
     }).join('');
   }
   function card(item) {
-    return '<article class="mod-card" data-id="' + item.id + '">' +
+    return '<article class="mod-card" data-id="' + item.id + '"' + (item.idea ? ' data-idea="' + item.idea + '"' : '') + '>' +
         '<div class="mod-card-body">' +
           '<div class="mod-tags">' + item.tags + '</div>' +
           '<h3>' + esc(item.title) + '</h3>' +
@@ -101,13 +111,33 @@
         (item.actions ? '<div class="mod-actions">' + item.actions + '</div>' : '') +
       '</article>';
   }
+  function photosHtml(idea) {
+    var urls = (idea.photos || []).filter(function (p) { return p.kind === 'problem' && isUrl(p.url); });
+    return urls.length ? '<div class="mod-thumbs">' + urls.map(function (p, i) {
+      return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt="Фото ' + (i + 1) + ' к идее" loading="lazy"></a>';
+    }).join('') + '</div>' : '';
+  }
+  function ideaLink(id, text) { return '<a href="index.html#/idea/' + id + '" target="_blank" rel="noopener">' + text + '</a>'; }
+  function revisionHtml(idea) {
+    if (REVISABLE.indexOf(idea.status) < 0) return '';
+    return '<div class="mod-panel" data-panel="revision" hidden>' +
+      (idea.status === 'voting' ? '<p><b>Идёт голосование.</b> Оно будет отменено: голоса сохранятся для проверки, но итогов не будет.</p>' : '') +
+      (idea.support_count ? '<p>Собранные подписи (' + idea.support_count + ') обнулятся: после правки идея пройдёт проверку заново.</p>' : '') +
+      field('Что исправить — это увидит автор', '<textarea class="inp ta" name="revision" maxlength="2000"></textarea>') +
+      '<div class="mod-buttons">' + button('revision', 'Вернуть на доработку', 'danger') + '</div></div>';
+  }
   function ideaCard(idea, extra) {
     var facts = [['Округ', esc(districts[idea.district_id] || '')], ['Подана', esc(dateText(idea.created_at))]].concat(extra.facts || []);
-    if (isUrl(idea.photo_url)) facts.push(['Фото', '<a href="' + esc(idea.photo_url) + '" target="_blank" rel="noopener">открыть</a>']);
+    facts.push(['Автор', esc(idea.author_phone || '') + (idea.author_today > 1 ? ' <span class="badge ' + (idea.author_today >= 5 ? 'b-late' : 'b-gray') + '">за сутки идей: ' + idea.author_today + '</span>' : '')]);
+    var dup = idea.possible_duplicate_of && idea.status === 'moderation'
+      ? '<p class="mod-dup"><b>Возможный дубль</b> идеи ' + ideaLink(idea.possible_duplicate_of, '№' + idea.possible_duplicate_of + (idea.duplicate_title ? ' «' + esc(idea.duplicate_title) + '»' : '')) + '</p>' : '';
+    var revision = extra.noRevision ? '' : revisionHtml(idea);
     return card({
       id: idea.id, title: idea.title, text: idea.description,
-      tags: '<span class="badge b-info">' + esc(TOPICS[idea.topic] || TOPICS.other) + '</span>' + (extra.tags || ''),
-      facts: facts, extra: extra.extra, actions: extra.actions
+      tags: '<span class="badge b-info">' + esc(TOPICS[idea.topic] || TOPICS.other) + '</span>' + (extra.tags || '') +
+        (idea.deletion_requested_at && current !== 'deletion' ? '<span class="badge b-late">Автор просит удалить</span>' : ''),
+      facts: facts, extra: dup + photosHtml(idea) + (extra.extra || '') + '<p class="hint">' + ideaLink(idea.id, 'Открыть карточку идеи и историю') + '</p>',
+      actions: (extra.actions || '') + (revision ? '<div class="mod-buttons">' + toggle('revision', 'Вернуть на доработку') + '</div>' + revision : '')
     });
   }
 
@@ -119,7 +149,8 @@
         actions:
           '<div class="mod-row">' +
             field('Тема', '<select class="sel" name="topic">' + topicOptions(idea.topic) + '</select>') +
-            '<div class="mod-buttons">' + button('approve', 'Принять', 'p') + toggle('reject', 'Отклонить') + '</div>' +
+            '<div class="mod-buttons">' + button('approve', 'Принять', 'p') + toggle('reject', 'Отклонить') +
+              (idea.possible_duplicate_of ? button('duplicate', 'Отклонить как дубль') : '') + '</div>' +
           '</div>' +
           '<div class="mod-panel" data-panel="reject" hidden>' +
             '<p class="fw">Частые причины</p>' +
@@ -127,6 +158,35 @@
             field('Причина отказа — её увидит автор', '<textarea class="inp ta" name="reason" maxlength="2000"></textarea>') +
             '<div class="mod-buttons">' + button('reject', 'Подтвердить отклонение', 'danger') + '</div>' +
           '</div>'
+      });
+    },
+    support: function (idea) {
+      var pct = Math.min(100, Math.round(idea.support_count * 100 / Math.max(1, idea.support_threshold)));
+      return ideaCard(idea, {
+        facts: [['Поддержали', idea.support_count + ' из ' + idea.support_threshold]],
+        extra: '<div class="pb" role="img" aria-label="Собрано ' + pct + '% подписей"><div style="width:' + pct + '%"></div></div>'
+      });
+    },
+    all: function (idea) {
+      var s = STATUS[idea.status] || [idea.status, 'b-gray'];
+      return ideaCard(idea, {
+        tags: '<span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>',
+        facts: idea.status === 'support' ? [['Поддержали', idea.support_count + ' из ' + idea.support_threshold]] : [],
+        extra: idea.reject_reason && (idea.status === 'revision' || idea.status === 'rejected') ? '<p class="mod-result"><b>Причина.</b> ' + esc(idea.reject_reason) + '</p>' : ''
+      });
+    },
+    deletion: function (idea) {
+      var s = STATUS[idea.status] || [idea.status, 'b-gray'];
+      return ideaCard(idea, {
+        noRevision: true,
+        tags: '<span class="badge ' + s[1] + '">' + esc(s[0]) + '</span>',
+        facts: [['Запрошено', esc(timeText(idea.deletion_requested_at))]],
+        extra: '<p class="mod-result"><b>Причина автора.</b> ' + esc(idea.deletion_reason || '') + '</p>',
+        actions: '<div class="mod-buttons">' + toggle('remove', 'Удалить идею', 'danger') + toggle('keep', 'Отказать') + '</div>' +
+          '<div class="mod-panel" data-panel="remove" hidden><p><b>Удалить идею?</b> Она исчезнет с сайта' + (idea.status === 'voting' ? ', идущее голосование отменится' : '') +
+            '. Данные останутся в базе для проверки.</p><div class="mod-buttons">' + button('remove', 'Да, удалить', 'danger') + '</div></div>' +
+          '<div class="mod-panel" data-panel="keep" hidden>' + field('Почему идея остаётся — это увидит автор', '<textarea class="inp ta" name="keep" maxlength="2000"></textarea>') +
+            '<div class="mod-buttons">' + button('keep', 'Отказать в удалении', 'p') + '</div></div>'
       });
     },
     ready: function (idea) {
@@ -151,7 +211,7 @@
         : left > 0 ? '<span class="badge b-info">Осталось ' + plural(left, 'день', 'дня', 'дней') + '</span>'
         : '<span class="badge b-late">Срок истёк — подведите итоги</span>';
       return card({
-        id: s.id, title: s.title, tags: tag,
+        id: s.id, idea: s.idea_id, title: s.title, tags: tag,
         facts: [['Округ', esc(s.district_id ? districts[s.district_id] : 'Весь город')],
           ['Проголосовало', plural(poll.results.total, 'житель', 'жителя', 'жителей')]].concat(s.ends_at ? [['До', esc(dateText(s.ends_at))]] : []),
         extra: '<ul class="res">' + poll.results.results.map(function (r) {
@@ -159,7 +219,10 @@
             '<div class="rtr" aria-hidden="true"><div class="rbar' + (r.votes === best ? ' mine' : '') + '" style="width:' + r.percent + '%"></div></div>' +
             '<p class="hint">' + plural(r.votes, 'голос', 'голоса', 'голосов') + '</p></li>';
         }).join('') + '</ul>',
-        actions: '<div class="mod-buttons">' + toggle('close', 'Завершить голосование') + '</div>' +
+        actions: '<div class="mod-buttons">' + toggle('ballots', 'Голоса по аккаунтам') + toggle('close', 'Завершить голосование') +
+            (s.idea_id ? toggle('revision', 'Вернуть идею на доработку') : '') + '</div>' +
+          '<div class="mod-panel" data-panel="ballots" hidden><div data-ballots><p class="hint">Загрузка…</p></div></div>' +
+          (s.idea_id ? revisionHtml({ status: 'voting', support_count: 0 }) : '') +
           '<div class="mod-panel" data-panel="close" hidden><p><b>Завершить голосование?</b> Приём голосов прекратится, открыть его снова нельзя.' +
           (s.idea_id ? ' Идея перейдёт в работу.' : '') + '</p><div class="mod-buttons">' + button('close', 'Да, завершить', 'danger') + '</div></div>'
       });
@@ -202,9 +265,22 @@
     }
   };
 
+  function ballotsHtml(b) {
+    function table(rows, caption) {
+      return '<div class="table-wrap"><table class="ballots"><caption>' + caption + '</caption>' +
+        '<thead><tr><th scope="col">Житель</th><th scope="col">Округ</th><th scope="col">Вариант</th><th scope="col">Время</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td>' + esc(r.voter) + '</td><td>' + esc(r.district || '—') + '</td><td>' + esc(r.option || '—') + '</td><td>' + esc(timeText(r.created_at)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return (b.active.length ? table(b.active, 'Действующие голоса: ' + b.active.length) : '<p class="hint">Голосов пока нет.</p>') +
+      (b.cancelled.length ? table(b.cancelled, 'Отменённые голоса: ' + b.cancelled.length) : '') +
+      '<p class="hint">Номера скрыты. Просмотр записан в журнал действий.</p>';
+  }
+
   function journalHtml(entries) {
     return '<ol class="journal">' + entries.map(function (e) {
-      var bad = e.action === 'reject';
+      var bad = ['reject', 'revision', 'cancel', 'delete_approved'].indexOf(e.action) >= 0;
       return '<li><time>' + esc(timeText(e.created_at)) + '</time><div>' +
         '<p><span class="badge ' + (bad ? 'b-late' : e.action === 'completed' ? 'b-ok' : 'b-info') + '">' + esc(ACTIONS[e.action] || e.action) + '</span></p>' +
         '<p class="fw">' + esc(e.title) + '</p>' +
@@ -214,13 +290,14 @@
   }
 
   function overviewHtml() {
-    var steps = [['queue', 'На проверке'], ['ready', 'Готовы к голосованию'], ['polls', 'Голосования'], ['work', 'В работе'], ['done', 'Реализовано']];
+    var steps = [['queue', 'На проверке'], ['support', 'Сбор поддержки'], ['ready', 'Готовы к голосованию'], ['polls', 'Голосования'], ['work', 'В работе'], ['done', 'Реализовано']];
     var late = data.work.filter(function (i) { return i.deadline && new Date(i.deadline).getTime() < Date.now(); }).length;
     var flagged = data.comments.filter(function (c) { return c.reports && !c.hidden; }).length;
     var overdue = data.polls.filter(function (p) { return p.survey.ends_at && new Date(p.survey.ends_at).getTime() < Date.now(); }).length;
     var tasks = [
       [data.queue.length, 'queue', plural(data.queue.length, 'идея ждёт проверки', 'идеи ждут проверки', 'идей ждут проверки'), 'Проверить'],
       [data.ready.length, 'ready', plural(data.ready.length, 'идея набрала поддержку', 'идеи набрали поддержку', 'идей набрали поддержку'), 'Запустить голосование'],
+      [data.deletion.length, 'deletion', plural(data.deletion.length, 'запрос удаления', 'запроса удаления', 'запросов удаления'), 'Решить'],
       [overdue, 'polls', plural(overdue, 'голосование пора завершить', 'голосования пора завершить', 'голосований пора завершить'), 'Подвести итоги'],
       [late, 'work', plural(late, 'работа просрочена', 'работы просрочены', 'работ просрочено'), 'Посмотреть'],
       [flagged, 'comments', plural(flagged, 'комментарий с жалобой', 'комментария с жалобами', 'комментариев с жалобами'), 'Проверить']
@@ -240,7 +317,8 @@
     var q = filter.q.toLowerCase();
     return (!q || (idea.title + ' ' + idea.description).toLowerCase().indexOf(q) >= 0) &&
       (!filter.district || String(idea.district_id) === filter.district) &&
-      (!filter.topic || idea.topic === filter.topic);
+      (!filter.topic || idea.topic === filter.topic) &&
+      (current !== 'all' || !filter.status || idea.status === filter.status);
   }
 
   function render() {
@@ -248,6 +326,7 @@
     box('view-title').textContent = meta.title;
     box('view-lead').textContent = meta.lead;
     box('idea-filter').hidden = !meta.filter;
+    box('f-status-box').hidden = current !== 'all';
     box('users-box').hidden = current !== 'users';
     viewEl.hidden = current === 'users';
     [].forEach.call(document.querySelectorAll('[data-view]'), function (a) {
@@ -287,7 +366,9 @@
       return Promise.all(r[2].map(function (s) {
         return API.surveyResults(s.id).then(function (results) { return { survey: s, results: results }; });
       })).then(function (polls) {
-        data = { queue: r[0], ready: only('ready_for_survey'), polls: polls, work: only('in_progress'), done: only('completed'), journal: r[3], comments: r[4] };
+        var support = only('support').sort(function (a, b) { return (b.support_count / b.support_threshold) - (a.support_count / a.support_threshold); });
+        data = { queue: r[0], support: support, ready: only('ready_for_survey'), polls: polls, work: only('in_progress'), done: only('completed'),
+          all: ideas, deletion: ideas.filter(function (i) { return i.deletion_requested_at; }), journal: r[3], comments: r[4] };
         render();
       });
     });
@@ -321,6 +402,15 @@
       });
     }
     if (action === 'close') return API.closeSurvey(id);
+    if (action === 'revision') {
+      return value('revision').length >= 3 ? API.returnForRevision(id, value('revision')) : 'Напишите, что исправить (от 3 символов).';
+    }
+    if (action === 'duplicate') {
+      var idea0 = data.queue.filter(function (i) { return i.id === id; })[0];
+      return API.moderate(id, 'reject', 'Такая идея уже подана: №' + idea0.possible_duplicate_of + (idea0.duplicate_title ? ' «' + idea0.duplicate_title + '»' : '') + '. Поддержите её.', value('topic'));
+    }
+    if (action === 'remove') return API.decideDeletion(id, true, null);
+    if (action === 'keep') return value('keep').length >= 3 ? API.decideDeletion(id, false, value('keep')) : 'Напишите причину отказа.';
     if (action === 'hide' || action === 'restore') return API.hideComment(id, action === 'hide');
     if (action === 'dismiss') return API.dismissReports(id);
     if (action === 'work') return API.updateStatus(id, { status: 'in_progress' });
@@ -352,6 +442,11 @@
       panel.hidden = !panel.hidden;
       opener.setAttribute('aria-expanded', String(!panel.hidden));
       if (!panel.hidden) { var first = panel.querySelector('input,textarea,button'); if (first) first.focus(); }
+      var place = panel.querySelector('[data-ballots]');
+      if (place && !panel.hidden) {
+        API.ballots(Number(item.dataset.id)).then(function (b) { place.innerHTML = ballotsHtml(b); })
+          .catch(function (err) { place.innerHTML = '<p class="error-text">' + esc(err.message || 'Не удалось загрузить голоса.') + '</p>'; });
+      }
       return;
     }
     var reason = event.target.closest('[data-reason]');
@@ -368,7 +463,9 @@
       return el ? el.value.trim() : '';
     }
     var action = btn.dataset.action;
-    var request = run(action, Number(item.dataset.id), value);
+    // в карточке голосования действие «вернуть на доработку» относится к идее, а не к голосованию
+    var target = action === 'revision' && item.dataset.idea ? Number(item.dataset.idea) : Number(item.dataset.id);
+    var request = run(action, target, value);
     if (typeof request === 'string') { say(request, true); return; }
     btn.disabled = true;
     request.then(function () {
@@ -381,7 +478,7 @@
 
   var filterForm = box('idea-filter');
   function applyFilter() {
-    filter = { q: box('f-q').value.trim(), district: box('f-district').value, topic: box('f-topic').value };
+    filter = { q: box('f-q').value.trim(), district: box('f-district').value, topic: box('f-topic').value, status: box('f-status').value };
     shown = SHOW;
     render();
   }
@@ -389,6 +486,7 @@
   filterForm.addEventListener('change', applyFilter);
   filterForm.addEventListener('submit', function (e) { e.preventDefault(); applyFilter(); });
   box('f-topic').insertAdjacentHTML('beforeend', topicOptions(null));
+  box('f-status').insertAdjacentHTML('beforeend', Object.keys(STATUS).map(function (k) { return '<option value="' + k + '">' + STATUS[k][0] + '</option>'; }).join(''));
 
   // — пользователи —
   var ROLES = [['user', 'Житель'], ['moderator', 'Модератор'], ['admin', 'Администратор']];

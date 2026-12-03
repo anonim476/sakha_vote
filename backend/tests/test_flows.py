@@ -16,7 +16,7 @@ def me(client, headers):
 
 
 def test_code_must_be_requested_and_is_single_use(client):
-    body = {"phone": RESIDENT, "code": "1234", "adult": True}
+    body = {"phone": RESIDENT, "code": "1234", "adult": True, "consent": True}
     assert client.post("/api/auth/verify-code", json=body).status_code == 401
     client.post("/api/auth/request-code", json={"phone": RESIDENT})
     assert client.post("/api/auth/verify-code", json=body).status_code == 200
@@ -41,7 +41,7 @@ def test_staff_code_protects_admin(client, login, monkeypatch):
 
 def test_relogin_keeps_district_and_unknown_district_is_rejected(client, login):
     client.post("/api/auth/request-code", json={"phone": RESIDENT})
-    bad = client.post("/api/auth/verify-code", json={"phone": RESIDENT, "code": "1234", "district_id": 999, "adult": True})
+    bad = client.post("/api/auth/verify-code", json={"phone": RESIDENT, "code": "1234", "district_id": 999, "adult": True, "consent": True})
     assert bad.status_code == 404
     login(RESIDENT, district_id=3)
     assert me(client, login(RESIDENT, district_id=1))["district_id"] == 3
@@ -303,7 +303,7 @@ def test_new_user_must_confirm_age(client):
     client.post("/api/auth/request-code", json={"phone": RESIDENT})
     body = {"phone": RESIDENT, "code": "1234"}
     assert client.post("/api/auth/verify-code", json=body).status_code == 422
-    assert client.post("/api/auth/verify-code", json={**body, "adult": True}).status_code == 200
+    assert client.post("/api/auth/verify-code", json={**body, "adult": True, "consent": True}).status_code == 200
     client.post("/api/auth/request-code", json={"phone": RESIDENT})
     assert client.post("/api/auth/verify-code", json=body).status_code == 200  # уже зарегистрирован
 
@@ -371,9 +371,10 @@ def test_comments_are_public_limited_and_moderated(client, login):
     assert created["id"] in [c["id"] for c in client.get(url).json()]
 
 
-def test_pages_are_revalidated_but_api_is_untouched(client):
+def test_pages_are_revalidated_and_api_is_never_cached(client):
     assert client.get("/js/api.js").headers["cache-control"] == "no-cache"
-    assert "cache-control" not in client.get("/api/districts").headers
+    # ответы API браузер не хранит: после голоса и поддержки экран сразу показывает новые данные
+    assert client.get("/api/districts").headers["cache-control"] == "no-store"
 
 
 def test_error_pages_use_site_style_but_api_stays_json(client):
@@ -414,11 +415,11 @@ def test_new_code_request_does_not_reset_wrong_attempts(client, monkeypatch):
         if issued.status_code == 429:
             break
         for _ in range(5):
-            r = client.post("/api/auth/verify-code", json={"phone": ADMIN, "code": f"{guesses:04d}", "adult": True})
+            r = client.post("/api/auth/verify-code", json={"phone": ADMIN, "code": f"{guesses:04d}", "adult": True, "consent": True})
             guesses += 1
             assert r.status_code in (401, 429)
     assert guesses <= 5  # после пяти ошибок номер заблокирован, подбор невозможен
-    assert client.post("/api/auth/verify-code", json={"phone": ADMIN, "code": "0137", "adult": True}).status_code == 429
+    assert client.post("/api/auth/verify-code", json={"phone": ADMIN, "code": "0137", "adult": True, "consent": True}).status_code == 429
 
 
 def test_idea_fields_have_size_and_link_limits(client, login):
@@ -471,3 +472,358 @@ def test_photo_upload_from_device(client, login):
     idea = client.post("/api/ideas", json={**IDEA, "photo_url": url}, headers=headers)
     assert idea.status_code == 201 and idea.json()["photo_url"] == url
     assert client.post("/api/ideas", json={**IDEA, "photo_url": "/uploads/x.png\"><script>"}, headers=headers).status_code == 422
+
+
+
+# ---------- шаг 1: модель данных ----------
+def test_several_photos_and_legacy_field(client, login):
+    author = login(RESIDENT, district_id=1)
+    urls = ["/uploads/a.jpg", "/uploads/b.jpg"]
+    idea = client.post("/api/ideas", json={**IDEA, "photos": urls}, headers=author).json()
+    assert ([p["url"] for p in idea["photos"]], idea["photo_url"]) == (urls, urls[0])
+    legacy = client.post("/api/ideas", json={**IDEA, "title": "Скамейки у подъезда", "photo_url": "/uploads/c.jpg"}, headers=author).json()
+    assert [p["url"] for p in legacy["photos"]] == ["/uploads/c.jpg"]
+    assert client.post("/api/ideas", json={**IDEA, "photos": ["/uploads/x.jpg"] * 6}, headers=author).status_code == 422
+    assert client.post("/api/ideas", json={**IDEA, "photos": ["javascript:alert(1)"]}, headers=author).status_code == 422
+
+
+def test_old_single_photos_move_to_photo_table(client, login):
+    from sqlalchemy import text
+
+    from app.database import engine, upgrade_schema
+
+    author = login(RESIDENT, district_id=1)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE initiatives SET photo_url = '/uploads/old.jpg', result_photo_url = '/uploads/done.jpg' WHERE id = :i"), {"i": idea_id})
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM idea_events WHERE idea_id = :i"), {"i": idea_id})
+    upgrade_schema()
+    upgrade_schema()
+    assert [e["kind"] for e in client.get(f"/api/ideas/{idea_id}", headers=author).json()["events"]] == ["created"]
+    photos = client.get(f"/api/ideas/{idea_id}", headers=author).json()["photos"]
+    assert sorted((p["kind"], p["url"]) for p in photos) == [("problem", "/uploads/old.jpg"), ("result", "/uploads/done.jpg")]
+
+
+def test_idea_history_from_creation_to_completion(client, login):
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    neighbour = login(NEIGHBOUR, district_id=1)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    assert client.get(f"/api/ideas/{idea_id}").status_code == 404  # на проверке видит только автор
+    assert client.get(f"/api/ideas/{idea_id}", headers=author).status_code == 200
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    client.post(f"/api/ideas/{idea_id}/support", headers=neighbour)
+    survey = client.post("/api/admin/surveys", headers=admin, json={"idea_id": idea_id, "title": "Ставим фонари?", "options": [{"text": "Да"}, {"text": "Нет"}]}).json()
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": survey["options"][0]["id"]}, headers=author)
+    client.post(f"/api/admin/surveys/{survey['id']}/close", headers=admin)
+    client.patch(f"/api/admin/ideas/{idea_id}/status", json={"status": "in_progress", "assignee": "Управа"}, headers=admin)
+    done = client.patch(f"/api/admin/ideas/{idea_id}/status", json={"status": "completed", "result_photos": ["/uploads/r1.jpg", "/uploads/r2.jpg"]}, headers=admin)
+    assert done.status_code == 200
+    detail = client.get(f"/api/ideas/{idea_id}").json()
+    assert [e["kind"] for e in detail["events"]] == ["created", "approved", "support_reached", "voting_started", "voting_closed", "in_progress", "progress_updated", "completed"]
+    assert detail["events"][4]["comment"] == "Да"
+    assert [p["url"] for p in detail["photos"] if p["kind"] == "result"] == ["/uploads/r1.jpg", "/uploads/r2.jpg"]
+    assert detail["author_name"] == "+7 914 ***-**-01" and detail["survey_id"] == survey["id"]
+
+
+def test_rejection_reason_is_hidden_from_public_history(client, login):
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "reject", "reason": "Нет адреса"}, headers=admin)
+    assert [e["kind"] for e in client.get(f"/api/ideas/{idea_id}", headers=author).json()["events"]] == ["created", "rejected"]
+    assert client.get(f"/api/ideas/{idea_id}").status_code == 404
+
+
+def test_submission_limits_protect_moderation_queue(client, login, monkeypatch):
+    author = login(RESIDENT, district_id=1)
+    monkeypatch.setattr(get_settings(), "max_ideas_pending", 2)
+    for n in range(2):
+        assert client.post("/api/ideas", json={**IDEA, "title": f"Идея номер {n}"}, headers=author).status_code == 201
+    assert client.post("/api/ideas", json={**IDEA, "title": "Третья идея"}, headers=author).status_code == 429
+    monkeypatch.setattr(get_settings(), "max_ideas_pending", 100)
+    monkeypatch.setattr(get_settings(), "max_ideas_per_day", 3)
+    assert client.post("/api/ideas", json={**IDEA, "title": "Третья идея"}, headers=author).status_code == 201
+    assert client.post("/api/ideas", json={**IDEA, "title": "Четвёртая идея"}, headers=author).status_code == 429
+    assert client.post("/api/ideas", json={**IDEA, "title": "Чужая идея"}, headers=login(NEIGHBOUR, district_id=1)).status_code == 201
+
+
+def test_possible_duplicates_are_marked(client, login):
+    author = login(RESIDENT, district_id=1)
+    other = login(NEIGHBOUR, district_id=1)
+    first = client.post("/api/ideas", json={**IDEA, "title": "Фонари во дворе дома 12"}, headers=author).json()
+    twin = client.post("/api/ideas", json={**IDEA, "title": "Установить фонари во дворе дома 12"}, headers=other).json()
+    elsewhere = client.post("/api/ideas", json={**IDEA, "title": "Фонари во дворе дома 12", "district_id": 2}, headers=other).json()
+    unrelated = client.post("/api/ideas", json={**IDEA, "title": "Детская площадка у школы"}, headers=other).json()
+    assert (first["possible_duplicate_of"], twin["possible_duplicate_of"]) == (None, first["id"])
+    assert (elsewhere["possible_duplicate_of"], unrelated["possible_duplicate_of"]) == (None, None)
+
+
+def test_support_can_be_withdrawn_while_collecting(client, login):
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    neighbour = login(NEIGHBOUR, district_id=1)
+    idea_id = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    url = f"/api/ideas/{idea_id}/support"
+    assert client.delete(url, headers=author).status_code == 404
+    client.post(url, headers=author)
+    assert client.delete(url, headers=author).json()["support_count"] == 0
+    assert client.post(url, headers=author).json()["support_count"] == 1
+    assert client.post(url, headers=neighbour).json()["status"] == "ready_for_survey"
+    assert client.delete(url, headers=neighbour).status_code == 409
+
+
+def test_vote_can_be_withdrawn_and_cast_again_with_audit(client, login):
+    from app.models import BallotEvent
+
+    admin = login(ADMIN, district_id=1)
+    voter = login(RESIDENT, district_id=1)
+    survey = city_survey(client, admin).json()
+    yes, no = (o["id"] for o in survey["options"])
+    url = f"/api/vote/{survey['id']}"
+    assert client.delete(url, headers=voter).status_code == 404
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": yes}, headers=voter)
+    assert client.delete(url, headers=voter).status_code == 200
+    assert client.get("/api/results", params={"survey_id": survey["id"]}).json()["total"] == 0
+    assert client.post("/api/vote", json={"survey_id": survey["id"], "option_id": no}, headers=voter).status_code == 201
+    assert [r["votes"] for r in client.get("/api/results", params={"survey_id": survey["id"]}).json()["results"]] == [0, 1]
+    with SessionLocal() as db:
+        actions = [e.action for e in db.query(BallotEvent).filter(BallotEvent.survey_id == survey["id"]).order_by(BallotEvent.id)]
+    assert actions == ["vote", "unvote", "vote"]
+    client.post(f"/api/admin/surveys/{survey['id']}/close", headers=admin)
+    assert client.delete(url, headers=voter).status_code == 403
+
+
+def test_demo_ideas_have_history(client):
+    for _ in range(2):
+        with SessionLocal() as db:
+            seed_demo(db)
+    done = [i for i in client.get("/api/ideas").json() if i["status"] == "completed"][0]
+    kinds = [e["kind"] for e in client.get(f"/api/ideas/{done['id']}").json()["events"]]
+    assert kinds[0] == "created" and kinds[-1] == "completed"
+
+
+
+# ---------- шаг 2: возможности автора ----------
+def approved_idea(client, login, **extra):
+    admin = login(ADMIN, district_id=1)
+    author = login(RESIDENT, district_id=1)
+    idea_id = client.post("/api/ideas", json={**IDEA, **extra}, headers=author).json()["id"]
+    client.post(f"/api/admin/ideas/{idea_id}/moderate", json={"decision": "approve"}, headers=admin)
+    return admin, author, idea_id
+
+
+def test_draft_is_private_and_can_be_submitted(client, login, monkeypatch):
+    author = login(RESIDENT, district_id=1)
+    admin = login(ADMIN, district_id=1)
+    draft = client.post("/api/ideas", json={**IDEA, "draft": True}, headers=author).json()
+    assert draft["status"] == "draft"
+    assert client.get(f"/api/ideas/{draft['id']}").status_code == 404
+    assert client.get("/api/admin/moderation/queue", headers=admin).json() == []
+    edited = client.put(f"/api/ideas/{draft['id']}/edit", json={**IDEA, "title": "Фонари у дома 12", "draft": True}, headers=author).json()
+    assert (edited["title"], edited["status"]) == ("Фонари у дома 12", "draft")
+    mine = client.get("/api/ideas", params={"mine": True}, headers=author).json()
+    assert [i["id"] for i in mine] == [draft["id"]]
+    assert client.get("/api/ideas", params={"mine": True}).status_code == 401
+    monkeypatch.setattr(get_settings(), "max_ideas_pending", 0)
+    assert client.post(f"/api/ideas/{draft['id']}/submit", headers=author).status_code == 429
+    monkeypatch.setattr(get_settings(), "max_ideas_pending", 100)
+    sent = client.post(f"/api/ideas/{draft['id']}/submit", headers=author).json()
+    assert sent["status"] == "moderation"
+    assert [i["id"] for i in client.get("/api/admin/moderation/queue", headers=admin).json()] == [draft["id"]]
+    assert client.post(f"/api/ideas/{draft['id']}/submit", headers=author).status_code == 409
+
+
+def test_text_change_during_support_resets_support_and_returns_to_moderation(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    photos = client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "photos": ["/uploads/p.jpg"]}, headers=author).json()
+    assert (photos["status"], len(photos["photos"])) == ("support", 1)
+    assert client.get("/api/ideas", headers=author).json()[0]["support_count"] == 1
+    changed = client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "description": "Во дворе дома 12 совсем нет света зимой."}, headers=author).json()
+    assert changed["status"] == "moderation"
+    assert client.get(f"/api/ideas/{idea_id}", headers=author).json()["support_count"] == 0
+    assert [i["id"] for i in client.get("/api/admin/moderation/queue", headers=admin).json()] == [idea_id]
+    assert client.put(f"/api/ideas/{idea_id}/edit", json=IDEA, headers=login(NEIGHBOUR, district_id=1)).status_code == 403
+
+
+def test_after_voting_starts_only_photos_can_change(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    client.post(f"/api/ideas/{idea_id}/support", headers=login(NEIGHBOUR, district_id=1))
+    client.post("/api/admin/surveys", headers=admin, json={"idea_id": idea_id, "title": "Ставим?", "options": [{"text": "Да"}, {"text": "Нет"}]})
+    assert client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "title": "Новый заголовок идеи"}, headers=author).status_code == 409
+    ok = client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "photos": ["/uploads/a.jpg", "/uploads/b.jpg"]}, headers=author)
+    assert ok.status_code == 200 and ok.json()["status"] == "voting" and len(ok.json()["photos"]) == 2
+
+
+def test_delete_before_publication_and_request_after(client, login):
+    author = login(RESIDENT, district_id=1)
+    draft_id = client.post("/api/ideas", json={**IDEA, "draft": True}, headers=author).json()["id"]
+    assert client.delete(f"/api/ideas/{draft_id}", headers=login(NEIGHBOUR, district_id=1)).status_code == 403
+    assert client.delete(f"/api/ideas/{draft_id}", headers=author).status_code == 204
+    assert client.get("/api/ideas", params={"mine": True}, headers=author).json() == []
+    assert client.get(f"/api/ideas/{draft_id}", headers=author).status_code == 404
+    admin, author, idea_id = approved_idea(client, login, title="Скамейки во дворе дома")
+    assert client.delete(f"/api/ideas/{idea_id}", headers=author).status_code == 409
+    url = f"/api/ideas/{idea_id}/deletion-request"
+    assert client.post(url, json={"reason": "a"}, headers=author).status_code == 422
+    requested = client.post(url, json={"reason": "Вопрос уже решили  жильцы"}, headers=author).json()
+    assert requested["deletion_requested_at"] is not None
+    assert client.post(url, json={"reason": "Ещё раз"}, headers=author).status_code == 409
+    assert client.post(f"/api/ideas/{draft_id}/deletion-request", json={"reason": "Удалите"}, headers=author).status_code == 409
+    events = client.get(f"/api/ideas/{idea_id}", headers=author).json()["events"]
+    assert (events[-1]["kind"], events[-1]["comment"]) == ("deletion_requested", "Вопрос уже решили жильцы")
+    assert "deletion_requested" not in [e["kind"] for e in client.get(f"/api/ideas/{idea_id}").json()["events"]]
+
+
+
+def test_survey_list_shows_number_of_voters(client, login):
+    admin = login(ADMIN, district_id=1)
+    survey = city_survey(client, admin).json()
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": survey["options"][0]["id"]}, headers=admin)
+    listed = [s for s in client.get("/api/surveys").json() if s["id"] == survey["id"]][0]
+    assert listed["votes_total"] == 1
+
+
+# ---------- шаг 4: панель модератора ----------
+def test_moderator_sees_all_ideas_with_filters_and_author_activity(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    client.post("/api/ideas", json={**IDEA, "title": "Фонари во дворе дома"}, headers=author)
+    client.post("/api/ideas", json={**IDEA, "title": "Черновик", "draft": True}, headers=author)
+    assert client.get("/api/admin/ideas", headers=author).status_code == 403
+    ideas = client.get("/api/admin/ideas", headers=admin).json()
+    assert len(ideas) == 2 and all(i["author_today"] == 2 for i in ideas)
+    support = client.get("/api/admin/ideas", params={"status": "support"}, headers=admin).json()
+    assert [i["id"] for i in support] == [idea_id] and support[0]["author_phone"] == RESIDENT
+    assert len(client.get("/api/admin/ideas", params={"status": "support,moderation"}, headers=admin).json()) == 2
+    assert client.get("/api/admin/ideas", params={"q": "ДОМА"}, headers=admin).json()[0]["title"] == "Фонари во дворе дома"
+    queued = client.get("/api/admin/moderation/queue", headers=admin).json()[0]
+    assert (queued["possible_duplicate_of"], queued["duplicate_title"]) == (idea_id, IDEA["title"])
+
+
+def test_return_for_revision_at_any_stage_cancels_voting(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    neighbour = login(NEIGHBOUR, district_id=1)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    client.post(f"/api/ideas/{idea_id}/support", headers=neighbour)
+    survey = client.post("/api/admin/surveys", headers=admin, json={"idea_id": idea_id, "title": "Ставим?", "options": [{"text": "Да"}, {"text": "Нет"}]}).json()
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": survey["options"][0]["id"]}, headers=neighbour)
+    url = f"/api/admin/ideas/{idea_id}/revision"
+    assert client.post(url, json={"reason": "Уточните адрес"}, headers=author).status_code == 403
+    assert client.post(url, json={"reason": ""}, headers=admin).status_code == 422
+    back = client.post(url, json={"reason": "Уточните  адрес"}, headers=admin).json()
+    assert (back["status"], back["reject_reason"], back["support_count"]) == ("revision", "Уточните адрес", 0)
+    assert client.get(f"/api/surveys/{survey['id']}").json()["status"] == "cancelled"
+    assert survey["id"] not in [s["id"] for s in client.get("/api/surveys", params={"status": "all"}).json()]
+    with SessionLocal() as db:
+        assert db.query(Vote).filter(Vote.survey_id == survey["id"]).count() == 1  # голос сохранён для проверки
+    assert client.post(url, json={"reason": "Ещё раз"}, headers=admin).status_code == 409
+    events = client.get(f"/api/ideas/{idea_id}", headers=author).json()["events"]
+    assert (events[-1]["kind"], events[-1]["comment"]) == ("revision", "Уточните адрес")
+    assert client.post(f"/api/ideas/{idea_id}/submit", headers=author).json()["status"] == "moderation"
+
+
+def test_moderator_decides_deletion_requests(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    url = f"/api/admin/ideas/{idea_id}/deletion"
+    assert client.post(url, json={"approve": True}, headers=admin).status_code == 409
+    client.post(f"/api/ideas/{idea_id}/deletion-request", json={"reason": "Уже сделали"}, headers=author)
+    asked = client.get("/api/admin/ideas", params={"deletion": True}, headers=admin).json()
+    assert [(i["id"], i["deletion_reason"]) for i in asked] == [(idea_id, "Уже сделали")]
+    assert client.post(url, json={"approve": False}, headers=admin).status_code == 422
+    kept = client.post(url, json={"approve": False, "reason": "Идея собирает поддержку соседей"}, headers=admin).json()
+    assert (kept["status"], kept["deletion_requested_at"]) == ("support", None)
+    assert client.get(f"/api/ideas/{idea_id}", headers=author).json()["events"][-1]["kind"] == "deletion_declined"
+    client.post(f"/api/ideas/{idea_id}/deletion-request", json={"reason": "Всё же удалите"}, headers=author)
+    assert client.post(url, json={"approve": True}, headers=admin).json()["status"] == "deleted"
+    assert client.get(f"/api/ideas/{idea_id}").status_code == 404
+    assert client.get("/api/admin/ideas", headers=admin).json() == []
+
+
+def test_ballots_by_account_are_masked_and_viewing_is_logged(client, login):
+    admin = login(ADMIN, district_id=1)
+    voter = login(RESIDENT, district_id=1)
+    survey = city_survey(client, admin).json()
+    first, second = (o["id"] for o in survey["options"])
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": first}, headers=voter)
+    client.delete(f"/api/vote/{survey['id']}", headers=voter)
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": second}, headers=voter)
+    url = f"/api/admin/surveys/{survey['id']}/ballots"
+    assert client.get(url, headers=voter).status_code == 403
+    ballots = client.get(url, headers=admin).json()
+    assert [(b["voter"], b["option"]) for b in ballots["active"]] == [("+7 914 ***-**-01", survey["options"][1]["text"])]
+    assert ballots["active"][0]["district"]
+    assert [b["option"] for b in ballots["cancelled"]] == [survey["options"][0]["text"]]
+    assert "79141110001" not in str(ballots)
+    assert client.get("/api/admin/actions", headers=admin).json()[0]["action"] == "view_ballots"
+
+
+# ---------- шаг 5: персональные данные ----------
+def test_registration_requires_consent_and_records_its_date(client):
+    client.post("/api/auth/request-code", json={"phone": RESIDENT})
+    body = {"phone": RESIDENT, "code": "1234", "adult": True}
+    refused = client.post("/api/auth/verify-code", json=body)
+    assert refused.status_code == 422 and "Consent" in refused.json()["detail"]
+    client.post("/api/auth/request-code", json={"phone": RESIDENT})
+    user = client.post("/api/auth/verify-code", json={**body, "consent": True}).json()["user"]
+    assert user["consent_at"] is not None
+
+
+def test_user_can_export_own_data(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    data = client.get("/api/auth/me/export", headers=author).json()
+    assert data["account"]["phone"] == RESIDENT and data["account"]["consent_at"]
+    assert [i["id"] for i in data["ideas"]] == [idea_id]
+    assert client.get("/api/auth/me/export").status_code == 401
+
+
+def test_deleted_account_is_anonymised_but_votes_and_ideas_stay(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    draft_id = client.post("/api/ideas", json={**IDEA, "title": "Мой черновик", "draft": True}, headers=author).json()["id"]
+    survey = city_survey(client, admin).json()
+    client.post("/api/vote", json={"survey_id": survey["id"], "option_id": survey["options"][0]["id"]}, headers=author)
+    client.post(f"/api/surveys/{survey['id']}/comments", json={"text": "Поддерживаю идею"}, headers=author)
+    assert client.delete("/api/auth/me", headers=author).status_code == 204
+    assert client.get("/api/auth/me", headers=author).status_code == 401
+    assert client.get(f"/api/ideas/{idea_id}").json()["author_name"] == "Житель удалил аккаунт"
+    assert client.get(f"/api/surveys/{survey['id']}/comments").json()[0]["author"] == "Житель удалил аккаунт"
+    assert client.get(f"/api/results?survey_id={survey['id']}").json()["total"] == 1
+    assert client.get(f"/api/ideas/{draft_id}", headers=admin).status_code == 404
+    assert client.get("/api/admin/users", params={"q": RESIDENT}, headers=admin).json()["total"] == 0
+    # тот же номер может зарегистрироваться заново — это будет новый аккаунт
+    again = login(RESIDENT, district_id=1)
+    assert client.get("/api/ideas", params={"mine": True}, headers=again).json() == []
+
+
+# ---------- шаг 6: уведомления и приложение ----------
+def test_author_is_notified_about_moderator_decisions(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    client.post(f"/api/ideas/{idea_id}/support", headers=author)
+    client.post(f"/api/ideas/{idea_id}/support", headers=login(NEIGHBOUR, district_id=1))
+    client.post(f"/api/admin/ideas/{idea_id}/revision", json={"reason": "Уточните адрес"}, headers=admin)
+    data = client.get("/api/notifications", headers=author).json()
+    assert data["unread"] == 3
+    assert [n["kind"] for n in data["items"]] == ["revision", "support_reached", "approved"]
+    assert data["items"][0]["comment"] == "Уточните адрес" and data["items"][0]["idea_title"] == IDEA["title"]
+    assert client.get("/api/notifications", headers=admin).json()["unread"] == 0
+    assert client.post("/api/notifications/read", headers=author).json()["unread"] == 0
+    after = client.get("/api/notifications", headers=author).json()
+    assert after["unread"] == 0 and not any(n["unread"] for n in after["items"])
+    # свои действия автора (правка, отправка) уведомлениями не считаются
+    client.put(f"/api/ideas/{idea_id}/edit", json={**IDEA, "title": "Фонари у дома 7"}, headers=author)
+    client.post(f"/api/ideas/{idea_id}/submit", headers=author)
+    assert client.get("/api/notifications", params={"limit": 0}, headers=author).json() == {"unread": 0, "items": []}
+    assert client.get("/api/notifications").status_code == 401
+
+
+def test_app_manifest_and_service_worker_are_served(client):
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200 and "manifest+json" in manifest.headers["content-type"]
+    assert manifest.json()["start_url"] and manifest.json()["icons"]
+    worker = client.get("/sw.js")
+    assert worker.status_code == 200 and worker.headers["cache-control"] == "no-cache"
+    assert "api|uploads" in worker.text  # запросы к API и загруженные фото не кэшируются

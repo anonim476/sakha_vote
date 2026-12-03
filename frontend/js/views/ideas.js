@@ -3,8 +3,10 @@
   var Views = window.Views = window.Views || {};
 
   var STATUSES = ['all', 'moderation', 'support', 'voting', 'work', 'done'];
-  var BADGE = { moderation: 'b-gray', rejected: 'b-gray', support: 'b-info', ready: 'b-gold', voting: 'b-gold', work: 'b-work', done: 'b-ok' };
+  var BADGE = { draft: 'b-gray', revision: 'b-late', moderation: 'b-gray', rejected: 'b-gray', support: 'b-info', ready: 'b-gold', voting: 'b-gold', work: 'b-work', done: 'b-ok' };
   var LABEL = {
+    draft: 'status.draft',
+    revision: 'status.revision',
     moderation: 'status.moderation',
     support: 'status.support',
     voting: 'status.voting',
@@ -20,7 +22,8 @@
     // на главной — несколько свежих идей без фильтров и ссылка на весь список
     var limit = (options && options.limit) || 0;
     var title = embedded ? 'h2' : 'h1';
-    var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [] };
+    var state = { district: 'all', topic: 'all', status: 'all', ideas: [], groups: [], mode: 'list' };
+    try { if (!limit && sessionStorage.getItem('golos.ideas.view') === 'map') state.mode = 'map'; } catch (e) {}
 
     function tabsHtml() {
       return STATUSES.map(function (s) {
@@ -36,15 +39,19 @@
           '<div class="row">' + (limit ? '<a class="btn s" href="#/ideas" id="feed-all" ' + UI.i18n('ideas.all') + '></a>' : '') +
             '<a class="btn p" href="#/submit" ' + UI.i18n('hero.propose') + '></a></div>' +
         '</div>' +
-        (limit ? '' : '<div class="feed-filters">' +
+        (limit ? '' : '<div class="feed-filters"><div class="fl"><label for="feed-search" ' + UI.i18n('design.search') + '></label><input type="search" class="inp" id="feed-search"></div>' +
           '<div class="fl"><label for="feed-district" ' + UI.i18n('filter.district') + '></label><select class="sel" id="feed-district"></select></div>' +
           '<div class="fl"><label for="feed-topic" ' + UI.i18n('filter.topic') + '></label><select class="sel" id="feed-topic">' +
             ['all'].concat(window.API.topics).map(function (t) {
               return '<option value="' + t + '" ' + UI.i18n(t === 'all' ? 'filter.allTopics' : 'topic.' + t) + '></option>';
             }).join('') + '</select></div></div>') +
         (limit ? '' : '<div class="tabs" role="group" ' + UI.i18nAria('filter.status') + '>' + tabsHtml() + '</div>') +
+        (limit ? '' : '<div class="view-switch" role="group" ' + UI.i18nAria('map.view') + '>' +
+          '<button type="button" data-mode="list" ' + UI.i18n('map.list') + '></button>' +
+          '<button type="button" data-mode="map" ' + UI.i18n('map.scheme') + '></button></div>') +
         '<div id="feed-state" class="hint" role="status" style="margin:16px 0"><span ' + UI.i18n('common.loading') + '></span></div>' +
         '<div class="grid3" id="feed-grid"></div>' +
+        '<div class="dmap" id="feed-map" hidden></div>' +
       '</div></section>';
     UI.apply(view);
 
@@ -59,61 +66,72 @@
       return null;
     }
 
+    // в списке — только главное; подробности, поддержка и история — в полной карточке (#/idea/<id>)
     function cardHtml(idea) {
       var foot = '';
       if (idea.status === 'support') {
-        var max = idea.support.max;
-        var pct = Math.min(100, UI.percent(idea.support.current, max));
-        var params = { n: idea.support.current, max: max };
-        var action;
-        if (idea.supported) {
-          action = '<button class="btn blk" type="button" disabled ' + UI.i18n('support.done') + '></button>';
-        } else if (idea.canSupport || !window.API.isAuthed()) {
-          action = '<button class="btn s blk" type="button" data-support="' + idea.id + '" ' + UI.i18n('idea.support') + '></button>';
-        } else {
-          // житель другого округа: вместо неактивной кнопки — короткое пояснение
-          action = '<p class="lock">' + UI.lockIcon + '<span ' + UI.i18n('idea.districtOnly', { district: UI.districtOf(idea.districtId) }) + '></span></p>';
-        }
-        foot = '<div class="foot"><div>' +
-            '<div class="pb" role="img" ' + UI.i18nAria('idea.supportAria', params) + '><div style="width:' + pct + '%"></div></div>' +
-            '<span class="mut t-sm" ' + UI.i18n('idea.supportCount', params) + '></span>' +
-          '</div>' + action + '</div>';
-      } else if (idea.status === 'voting' && idea.surveyId) {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.pollOpen') + '></span>' +
-          '<a class="btn p blk" href="#/vote/' + idea.surveyId + '" ' + UI.i18n('vote.cta') + '></a></div>';
-      } else if (idea.status === 'ready') {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.ready') + '></span></div>';
-      } else if (idea.status === 'rejected') {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.rejected', { reason: idea.rejectReason || '' }) + '></span>' +
-          '<a class="btn s blk" href="#/resubmit/' + idea.id + '" ' + UI.i18n('idea.resubmit') + '></a></div>';
-      } else if (idea.status === 'work') {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.inWork') + '></span></div>';
-      } else if (idea.status === 'done') {
-        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.done') + '></span></div>';
-      } else if (idea.status === 'moderation') {
-        foot = idea.editableUntil
-          ? '<div class="foot"><span class="fw" ' + UI.i18n('idea.editUntil', { time: UI.formatTime(idea.editableUntil) }) + '></span>' +
-            '<a class="btn s blk" href="#/edit/' + idea.id + '" ' + UI.i18n('idea.edit') + '></a>' +
-            '<button class="btn p blk" type="button" data-send="' + idea.id + '" ' + UI.i18n('idea.sendNow') + '></button></div>'
-          : '<div class="foot"><span class="fw" ' + UI.i18n('idea.moderating') + '></span></div>';
+        var params = { n: idea.support.current, max: idea.support.max };
+        var pct = Math.min(100, UI.percent(idea.support.current, idea.support.max));
+        foot = '<div class="foot"><div class="pb" role="img" ' + UI.i18nAria('idea.supportAria', params) + '><div style="width:' + pct + '%"></div></div>' +
+          '<span class="mut t-sm" ' + UI.i18n(idea.supported ? 'support.done' : 'idea.supportCount', params) + '></span></div>';
+      } else if (idea.status === 'voting') {
+        foot = '<div class="foot"><span class="fw" ' + UI.i18n('idea.pollOpen') + '></span></div>';
       }
-
-      return '<article class="card idea" data-card="' + idea.id + '">' +
-          '<img class="thumb" src="' + UI.esc(/^\/uploads\//.test(idea.photoUrl || '') ? idea.photoUrl : 'assets/topics/' + (idea.topic || 'other') + '.svg') + '" alt="" loading="lazy">' +
+      var cover = idea.photos && idea.photos.length ? idea.photos[0] : 'assets/topics/' + (idea.topic || 'other') + '.svg';
+      return '<a class="card idea idea-link" href="#/idea/' + idea.id + '" data-card="' + idea.id + '">' +
+          '<img class="thumb" src="' + UI.esc(cover) + '" alt="" loading="lazy">' +
           '<div class="badges"><span class="badge ' + (BADGE[idea.status] || 'b-gray') + '" ' +
-            UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span>' +
-            '<span class="topic-tag" ' + UI.i18n('topic.' + (idea.topic || 'other')) + '></span></div>' +
-          '<h3 style="font-size:22px">' + UI.esc(idea.title) + '</h3>' +
-          (idea.description ? '<p class="mut t-md clamp">' + UI.esc(idea.description) + '</p>' : '') +
+            UI.i18n(LABEL[idea.status] || 'status.moderation') + '></span></div>' +
+          '<h3>' + UI.esc(idea.title) + '</h3>' +
           '<p class="mut t-sm">' + UI.esc(UI.districtName(idea.districtId)) + ' · ' + UI.esc(UI.formatDate(idea.date)) + '</p>' +
           foot +
-        '</article>';
+        '</a>';
+    }
+
+    // Схема округов: плитки по группам (город, микрорайоны, сёла, наслеги) с числом идей и разбивкой по этапам.
+    // Без внешних карт и выдуманных координат — это схема, а не карта в масштабе.
+    var MAP_STAGES = ['support', 'voting', 'work', 'done'];
+    function mapHtml(visible) {
+      var per = {};
+      visible.forEach(function (i) {
+        var d = per[i.districtId] || (per[i.districtId] = { total: 0 });
+        d.total++;
+        d[i.status] = (d[i.status] || 0) + 1;
+      });
+      var max = 0;
+      Object.keys(per).forEach(function (k) { max = Math.max(max, per[k].total); });
+      return '<p class="hint" ' + UI.i18n('map.note') + '></p>' + state.groups.filter(function (g) { return g.items && g.items.length; }).map(function (g) {
+        return '<section class="dmap-group"><h2 class="dmap-title" ' + UI.i18n(g.title) + '></h2><div class="dmap-grid">' + g.items.map(function (d) {
+          var c = per[d.id] || { total: 0 };
+          var heat = c.total ? Math.max(1, Math.ceil(c.total * 4 / max)) : 0;
+          var stages = MAP_STAGES.filter(function (st) { return c[st]; }).map(function (st) {
+            return '<span class="dmap-st"><i class="dot ' + BADGE[st] + '"></i>' + UI.esc(UI.t(LABEL[st])) + ': ' + c[st] + '</span>';
+          }).join('');
+          return '<button type="button" class="dmap-tile h' + heat + '" data-district="' + UI.esc(d.id) + '">' +
+            '<b>' + UI.esc(UI.districtName(d.id)) + '</b>' +
+            '<span class="dmap-n" ' + UI.i18n('map.count', { n: c.total }) + '></span>' +
+            (stages ? '<span class="dmap-sts">' + stages + '</span>' : '') + '</button>';
+        }).join('') + '</div></section>';
+      }).join('');
     }
 
     function renderGrid() {
-      grid.innerHTML = (limit ? state.ideas.slice(0, limit) : state.ideas).map(cardHtml).join('');
+      var search = view.querySelector('#feed-search');
+      var q = search ? search.value.trim().toLocaleLowerCase() : '';
+      var visible = state.ideas.filter(function(i){return !q || (i.title + ' ' + (i.description || '')).toLocaleLowerCase().includes(q);});
+      var mapBox = view.querySelector('#feed-map');
+      if (state.mode === 'map') {
+        grid.innerHTML = '';
+        stateEl.hidden = true;
+        mapBox.hidden = false;
+        mapBox.innerHTML = mapHtml(visible);
+        UI.apply(mapBox);
+        return;
+      }
+      if (mapBox) mapBox.hidden = true;
+      grid.innerHTML = (limit ? visible.slice(0, limit) : visible).map(cardHtml).join('');
       UI.apply(grid);
-      if (state.ideas.length) {
+      if (visible.length) {
         stateEl.hidden = true;
       } else {
         stateEl.hidden = false;
@@ -147,7 +165,10 @@
       stateEl.innerHTML = '<span ' + UI.i18n('common.loading') + '></span>';
       UI.apply(stateEl);
       grid.innerHTML = '';
-      window.API.ideas({ district: state.district, status: state.status, topic: state.topic }).then(function (list) {
+      var mapBox = view.querySelector('#feed-map');
+      if (mapBox) mapBox.hidden = true;
+      // на схеме — все округа сразу, фильтр по округу не применяется
+      window.API.ideas({ district: state.mode === 'map' ? 'all' : state.district, status: state.status, topic: state.topic }).then(function (list) {
         state.ideas = list || [];
         if (options && options.onLoad && state.status === 'all' && state.district === 'all' && state.topic === 'all') options.onLoad(state.ideas);
         renderGrid();
@@ -208,11 +229,39 @@
       });
     });
 
+    function setMode(mode) {
+      state.mode = mode;
+      try { sessionStorage.setItem('golos.ideas.view', mode); } catch (e) {}
+      [].forEach.call(view.querySelectorAll('[data-mode]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === mode)); });
+      // на схеме выбор округа не нужен: округ выбирается щелчком по плитке
+      if (sel) sel.closest('.fl').hidden = mode === 'map';
+    }
+    setMode(state.mode);
+    [].forEach.call(view.querySelectorAll('[data-mode]'), function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-mode') === state.mode) return;
+        setMode(b.getAttribute('data-mode'));
+        load();
+      });
+    });
+    var mapEl = view.querySelector('#feed-map');
+    if (mapEl) mapEl.addEventListener('click', function (e) {
+      var tile = e.target.closest('[data-district]');
+      if (!tile) return;
+      state.district = tile.getAttribute('data-district');
+      if (sel) sel.value = state.district;
+      setMode('list');
+      load();
+      grid.scrollIntoView({ block: 'start' });
+    });
+
     if (sel) sel.addEventListener('change', function () {
       state.district = sel.value;
       load();
     });
 
+    var search = view.querySelector('#feed-search');
+    if (search) search.addEventListener('input', renderGrid);
     var topicSel = view.querySelector('#feed-topic');
     if (topicSel) topicSel.addEventListener('change', function () {
       state.topic = topicSel.value;
@@ -220,6 +269,12 @@
     });
 
     grid.addEventListener('click', function (e) {
+      var undo = e.target.closest ? e.target.closest('[data-unsupport]') : null;
+      if (undo) {
+        undo.disabled = true;
+        window.API.cancelSupport(Number(undo.getAttribute('data-unsupport'))).then(load).catch(function () { undo.disabled = false; });
+        return;
+      }
       var now = e.target.closest ? e.target.closest('[data-send]') : null;
       if (now) {
         now.disabled = true;

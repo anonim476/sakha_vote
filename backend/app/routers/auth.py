@@ -3,14 +3,14 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..config import get_settings
 from ..deps import get_current_user
-from ..models import District, User, UserRole, utcnow
+from ..models import Comment, District, Initiative, InitiativeStatus, Support, User, UserRole, Vote, add_event, utcnow
 from ..schemas import DistrictIn, ProfileIn, RequestCodeIn, TokenOut, UserOut, VerifyCodeIn
 from ..security import create_access_token
 
@@ -109,12 +109,18 @@ def verify_code(payload: VerifyCodeIn, db: Session = Depends(get_db)):
     if not user:
         if not payload.adult:
             raise HTTPException(status_code=422, detail="Confirm that you are at least 18 years old")
+        if not payload.consent:
+            raise HTTPException(status_code=422, detail="Consent to personal data processing is required")
         role = UserRole.ADMIN.value if phone in admin_phones() else UserRole.USER.value
-        user = User(phone=phone, district_id=new_district, role=role, district_changed_at=utcnow() if new_district else None, adult_confirmed_at=utcnow())
+        user = User(phone=phone, district_id=new_district, role=role, district_changed_at=utcnow() if new_district else None,
+                    adult_confirmed_at=utcnow(), consent_at=utcnow())
         db.add(user)
     elif new_district is not None:
         user.district_id = new_district
         user.district_changed_at = utcnow()
+    if payload.consent and not user.consent_at:
+        # жители, зарегистрированные до появления согласия, дают его при следующем входе
+        user.consent_at = utcnow()
     db.commit()
     db.refresh(user)
     _codes.pop(phone, None)
@@ -144,9 +150,18 @@ def me(user: User = Depends(get_current_user)):
 
 def public_name(user: User) -> str:
     """Как показывать автора другим жителям: имя из профиля или номер со скрытыми цифрами."""
-    if user.display_name:
-        return user.display_name
-    digits = user.phone[2:]
+    if not user.is_active:
+        return DELETED_NAME
+    return user.display_name or masked_phone(user.phone)
+
+
+DELETED_NAME = "Житель удалил аккаунт"
+
+
+def masked_phone(phone: str) -> str:
+    if not phone.startswith("+7"):
+        return DELETED_NAME
+    digits = phone[2:]
     return f"+7 {digits[:3]} ***-**-{digits[-2:]}"
 
 
@@ -159,3 +174,45 @@ def update_profile(payload: ProfileIn, user: User = Depends(get_current_user), d
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get("/me/export")
+def export_my_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Все данные жителя одним файлом: право субъекта на доступ к своим данным (ст. 14 152-ФЗ)."""
+    ideas = db.scalars(select(Initiative).where(Initiative.author_id == user.id).order_by(Initiative.id))
+    comments = db.scalars(select(Comment).where(Comment.user_id == user.id).order_by(Comment.id))
+    votes = db.scalars(select(Vote).where(Vote.user_id == user.id).order_by(Vote.id))
+    supports = db.scalars(select(Support).where(Support.user_id == user.id).order_by(Support.id))
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    return {
+        "exported_at": iso(utcnow()),
+        "account": {
+            "phone": user.phone, "display_name": user.display_name, "district": user.district.name if user.district else None,
+            "role": user.role, "registered_at": iso(user.created_at), "adult_confirmed_at": iso(user.adult_confirmed_at), "consent_at": iso(user.consent_at),
+        },
+        "ideas": [{"id": i.id, "title": i.title, "description": i.description, "status": i.status, "created_at": iso(i.created_at),
+                   "photos": [p.url for p in i.photos]} for i in ideas],
+        "comments": [{"id": c.id, "survey_id": c.survey_id, "text": c.text, "hidden": c.hidden, "created_at": iso(c.created_at)} for c in comments],
+        "votes": [{"survey_id": v.survey_id, "option_id": v.option_id, "created_at": iso(v.created_at)} for v in votes],
+        "supports": [{"idea_id": s.idea_id, "created_at": iso(s.created_at)} for s in supports],
+    }
+
+
+UNPUBLISHED = (InitiativeStatus.DRAFT.value, InitiativeStatus.MODERATION.value, InitiativeStatus.REVISION.value, InitiativeStatus.REJECTED.value)
+
+
+@router.delete("/me", status_code=204)
+def delete_account(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Удалить аккаунт: номер и имя стираются, неопубликованные идеи удаляются.
+    Опубликованные идеи, голоса и комментарии остаются обезличенными — от них зависят итоги голосований."""
+    for idea in db.scalars(select(Initiative).where(Initiative.author_id == user.id, Initiative.status.in_(UNPUBLISHED))):
+        idea.status = InitiativeStatus.DELETED.value
+        add_event(db, idea.id, "deleted", user.id)
+    user.phone = f"deleted:{user.id}"
+    user.display_name = None
+    user.district_id = None
+    user.role = UserRole.USER.value
+    user.is_active = False
+    db.commit()
+    return Response(status_code=204)
+

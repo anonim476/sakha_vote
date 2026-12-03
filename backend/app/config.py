@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     district_lock_days: int = 30
     # Сколько минут автор может править идею до того, как её увидит модератор (0 — окна нет).
     edit_window_minutes: int = 30
+    # Защита очереди модерации от спама: новых идей в сутки и одновременно «на проверке» от одного жителя.
+    max_ideas_per_day: int = 10
+    max_ideas_pending: int = 3
+    max_photos: int = 5
     # Куда сохранять загруженные фото и их предельный размер.
     upload_dir: str = "uploads"
     max_upload_mb: int = 5

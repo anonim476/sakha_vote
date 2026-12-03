@@ -93,13 +93,29 @@
     store.set('theme', view.theme);
   }
 
+  // панель — выпадающая под кнопкой, а не отдельная полоса: сверху остаются два слоя (шапка и меню)
+  if (a11yBtn && a11yPanel) a11yBtn.insertAdjacentElement('afterend', a11yPanel);
+
   function togglePanel(open) {
     if (!a11yPanel || !a11yBtn) return;
     a11yPanel.hidden = !open;
+    root.classList.toggle('a11y-active', open);
     a11yBtn.setAttribute('aria-expanded', String(open));
   }
 
-  if (a11yBtn) a11yBtn.addEventListener('click', function () { togglePanel(a11yPanel.hidden); });
+  if (a11yBtn) a11yBtn.addEventListener('click', function () {
+    var open = a11yPanel.hidden;
+    togglePanel(open);
+    if (open) { var first = a11yPanel.querySelector('[aria-pressed=true]') || a11yPanel.querySelector('button'); if (first) first.focus(); }
+  });
+  // закрыть по Esc и по щелчку мимо панели
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && a11yPanel && !a11yPanel.hidden) { togglePanel(false); a11yBtn.focus(); }
+  });
+  document.addEventListener('click', function (e) {
+    if (!a11yPanel || a11yPanel.hidden) return;
+    if (!a11yPanel.contains(e.target) && !a11yBtn.contains(e.target)) togglePanel(false);
+  });
   if (a11yPanel) a11yPanel.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
@@ -108,8 +124,6 @@
     else if (b.classList.contains('a11y-reset')) { view = { fs: '100', theme: '' }; togglePanel(false); a11yBtn.focus(); }
     applyView();
   });
-  // открыть панель сразу, если режим уже включён, чтобы его было легко выключить
-  if (view.fs !== '100' || view.theme) togglePanel(true);
 
   var btns = document.querySelectorAll('[data-lang]');
   for (var i = 0; i < btns.length; i++) {

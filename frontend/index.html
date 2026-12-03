@@ -5,13 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Голос Горожанина — Якутск</title>
 <meta name="theme-color" content="#32384B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
 
-<div class="top"><div class="c">
+<header class="hd civic-header"><div class="c">
+  <a class="brand" href="#/">
+    <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
+    <div><div class="org" data-i18n="brand.org">Окружная администрация города Якутска</div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
+  </a>
+  <div class="header-panorama" aria-hidden="true"></div>
+  <div class="top header-tools">
   <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
     <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
     <span class="tl full" data-i18n="a11y.label">Версия для слабовидящих</span>
@@ -21,9 +30,10 @@
     <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">Рус</button>
     <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">Саха</button>
   </div>
+  <a class="tool bell" id="bell" href="#/notifications" hidden aria-label="Уведомления"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-n" hidden></span></a>
   <a class="tool" id="auth-link" href="#/login"><span class="full" data-i18n="top.guest">Вход на платформу</span><span class="short" data-i18n="top.enter">Войти</span></a>
-</div></div>
-
+</div>
+</div></header>
 <div class="a11y-bar" id="a11y-panel" hidden><div class="c">
   <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
     <span id="a11y-fs" data-i18n="a11y.size">Размер шрифта</span>
@@ -40,19 +50,15 @@
   <button class="a11y-reset" type="button" data-i18n="a11y.reset">Обычная версия сайта</button>
 </div></div>
 
-<header class="hd"><div class="c">
-  <a class="brand" href="#/">
-    <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
-    <div><div class="org" data-i18n="brand.org">Окружная администрация города Якутска</div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
-  </a>
-  <a class="hd-link" href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="top.site">Официальный сайт города</a>
-</div></header>
+
 <div class="navbar"><div class="c">
   <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
     <span data-i18n="nav.menu">Меню</span>
   </button>
+  <div id="menu-shade" class="menu-shade" hidden></div>
   <nav class="nav" id="main-nav" data-i18n-aria="nav.label" aria-label="Основное меню">
+    <div class="drawer-head"><strong data-i18n="nav.menu">Меню</strong><button id="menu-close" type="button" data-i18n-aria="dup.close" aria-label="Закрыть">×</button></div>
     <a href="#/" class="cur" aria-current="page" data-i18n="nav.home">Главная</a>
     <a href="#/ideas" data-i18n="nav.ideas">Идеи</a>
     <a href="#/votes" data-i18n="nav.votes">Голосования</a>
@@ -94,8 +100,7 @@
   <section class="sec alt"><div class="c">
     <div class="sec-head"><div><h2 class="t" style="margin:0" data-i18n="news.title">Новости округов</h2></div>
       <a class="btn s" href="#/news" data-i18n="news.all">Все новости округов</a></div>
-    <p class="lead2" data-i18n="news.lead">Что происходит в вашем округе: свежие события из открытых источников.</p>
-    <div class="ngrid" id="home-news"></div>
+    <div id="home-news"></div>
     <p class="hint note2" data-i18n="news.note">Заголовки пересказаны; каждая новость ведёт к первоисточнику.</p>
   </div></section>
 
@@ -108,8 +113,11 @@
       <p><a href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="footer.official">Официальный сайт Окружной администрации города Якутска</a></p></div>
     <div><h4 data-i18n="footer.sections">Разделы</h4><ul>
       <li><a href="#/ideas" data-i18n="nav.ideas">Идеи</a></li><li><a href="#/votes" data-i18n="nav.votes">Голосования</a></li>
-      <li><a href="#/news" data-i18n="nav.news">Новости</a></li><li><a href="#/results" data-i18n="nav.results">Результаты</a></li></ul></div>
-    <div><h4 data-i18n="footer.about">О платформе</h4><p data-i18n="brand.sub">Платформа участия жителей Якутска</p></div>
+      <li><a href="#/news" data-i18n="nav.news">Новости</a></li><li><a href="#/results" data-i18n="nav.results">Результаты</a></li>
+      <li><a href="#/privacy" data-i18n="privacy.link">Персональные данные</a></li></ul></div>
+    <div><h4 data-i18n="footer.about">О платформе</h4><p data-i18n="brand.sub">Платформа участия жителей Якутска</p>
+      <button class="btn s install-btn" type="button" id="install-app" hidden data-i18n="pwa.install">Установить приложение</button>
+      <p class="install-hint" id="install-ios" hidden data-i18n="pwa.ios">Чтобы установить приложение на iPhone или iPad: «Поделиться» → «На экран Домой».</p></div>
   </div>
   <div class="copy"><div class="c"><span data-i18n="footer.demo">Прототип. Хакатон «Зимний 2026», трек №3</span></div></div>
 </footer>
@@ -121,12 +129,17 @@
 <script src="js/data.js"></script>
 <script src="js/news-data.js"></script>
 <script src="js/api.js"></script>
+<script src="js/pwa.js"></script>
+<script src="js/views/privacy.js"></script>
+<script src="js/views/notifications.js"></script>
 <script src="js/views/login.js"></script>
 <script src="js/views/ideas.js"></script>
+<script src="js/views/idea.js"></script>
 <script src="js/views/vote.js"></script>
 <script src="js/views/news.js"></script>
 <script src="js/views/submit.js"></script>
 <script src="js/views/done.js"></script>
+<script src="js/views/mine.js"></script>
 <script src="js/home.js"></script>
 <script src="js/router.js"></script>
 </body>

@@ -57,7 +57,7 @@
     var headers = { Accept: 'application/json' };
     if (body) headers['Content-Type'] = 'application/json';
     if (auth.token) headers.Authorization = 'Bearer ' + auth.token;
-    return fetch(BASE + path, { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+    return fetch(BASE + path, { method: method, headers: headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined }).then(function (r) {
       return r.text().then(function (text) {
         var data = null;
         if (text) { try { data = JSON.parse(text); } catch (e) { data = { detail: text }; } }
@@ -111,8 +111,15 @@
       photoUrl: raw.photo_url,
       topic: raw.topic,
       editableUntil: raw.editable_until,
+      authorId: raw.author_id,
+      photos: (raw.photos || []).filter(function (p) { return p.kind === 'problem'; }).map(function (p) { return p.url; }),
+      resultPhotos: (raw.photos || []).filter(function (p) { return p.kind === 'result'; }).map(function (p) { return p.url; }),
+      possibleDuplicateOf: raw.possible_duplicate_of,
+      deletionRequestedAt: raw.deletion_requested_at,
       resultPhoto: raw.result_photo_url,
       resultComment: raw.result_comment,
+      assignee: raw.assignee,
+      deadline: raw.deadline,
       surveyId: raw.survey_id,
       support: { current: raw.support_count, max: raw.support_threshold },
       supported: raw.supported,
@@ -133,7 +140,8 @@
       active: raw.status === 'active' && started && !ended,
       canVote: !districtId || !!(auth.user && auth.user.districtId === districtId),
       options: raw.options.map(function (o) { return { id: o.id, label: o.text }; }),
-      votedOptionId: raw.voted_option_id
+      votedOptionId: raw.voted_option_id,
+      votesTotal: raw.votes_total || 0
     };
   }
 
@@ -163,7 +171,7 @@
 
   function ideas(query) {
     var q = query || {};
-    return Promise.all([call('GET', '/api/ideas'), districtList()]).then(function (r) {
+    return Promise.all([call('GET', '/api/ideas' + (q.mine ? '?mine=true' : '')), districtList()]).then(function (r) {
       return r[0].map(function (raw) { return ideaView(raw, r[1]); }).filter(function (i) {
         return (!q.district || q.district === 'all' || i.districtId === q.district) &&
           (!q.status || q.status === 'all' || i.status === q.status) &&
@@ -177,8 +185,9 @@
       title: idea.title,
       description: idea.description,
       district_id: idOf(list, idea.districtId),
-      photo_url: idea.photoUrl || null,
-      topic: idea.topic || 'other'
+      photos: idea.photos || (idea.photoUrl ? [idea.photoUrl] : []),
+      topic: idea.topic || 'other',
+      draft: !!idea.draft
     };
   }
 
@@ -222,6 +231,20 @@
     },
     updateProfile: function (name) { return call('PATCH', '/api/auth/me', { display_name: name || null }).then(saveUser); },
     reportComment: function (id, reason) { return call('POST', '/api/comments/' + id + '/report', { reason: reason }); },
+    // полная карточка идеи с историей
+    idea: function (ideaId) {
+      return Promise.all([call('GET', '/api/ideas/' + encodeURIComponent(ideaId)), districtList()]).then(function (r) {
+        var view = ideaView(r[0], r[1]);
+        view.authorName = r[0].author_name;
+        view.events = r[0].events || [];
+        return view;
+      });
+    },
+    submitIdea: function (ideaId) { return call('POST', '/api/ideas/' + ideaId + '/submit'); },
+    deleteIdea: function (ideaId) { return call('DELETE', '/api/ideas/' + ideaId); },
+    requestDeletion: function (ideaId, reason) { return call('POST', '/api/ideas/' + ideaId + '/deletion-request', { reason: reason }); },
+    cancelSupport: function (ideaId) { return call('DELETE', '/api/ideas/' + ideaId + '/support'); },
+    cancelVote: function (surveyId) { return call('DELETE', '/api/vote/' + encodeURIComponent(surveyId)); },
     sendIdea: function (ideaId) { return call('POST', '/api/ideas/' + ideaId + '/send'); },
     resubmitIdea: function (ideaId, idea) {
       return districtList().then(function (list) {
@@ -253,11 +276,12 @@
         .then(function () { return results(surveyId); });
     },
     requestCode: function (phone) { return call('POST', '/api/auth/request-code', { phone: phone }); },
-    verifyCode: function (phone, code, adult) {
-      return call('POST', '/api/auth/verify-code', { phone: phone, code: code, adult: !!adult }).then(function (data) {
+    verifyCode: function (phone, code, adult, consent) {
+      return call('POST', '/api/auth/verify-code', { phone: phone, code: code, adult: !!adult, consent: !!consent }).then(function (data) {
         auth.token = data.access_token;
         write(K_TOKEN, auth.token);
         if (adult) write('golos.adult', '1');
+        if (consent) write('golos.consent', '1');
         return saveUser(data.user).then(function (user) { return { user: user }; });
       });
     },
@@ -273,6 +297,13 @@
     },
     auth: function () { return auth; },
     adultConfirmed: function () { return read('golos.adult') === '1'; },
+    consentGiven: function () { return read('golos.consent') === '1'; },
+    // уведомления о моих идеях: limit=0 — только число новых
+    notifications: function (limit) { return call('GET', '/api/notifications?limit=' + (limit || 0)); },
+    readNotifications: function () { return call('POST', '/api/notifications/read'); },
+    // персональные данные: выгрузка своих данных и удаление аккаунта
+    exportData: function () { return call('GET', '/api/auth/me/export'); },
+    deleteAccount: function () { return call('DELETE', '/api/auth/me').then(function () { logout(); }); },
     isAuthed: function () { return !!(auth.token && auth.user); },
     isStaff: function () { return !!(auth.user && (auth.user.role === 'moderator' || auth.user.role === 'admin')); },
     logout: logout,
@@ -285,7 +316,10 @@
         return names;
       });
     },
-    allIdeas: function () { return call('GET', '/api/ideas'); },
+    allIdeas: function () { return call('GET', '/api/admin/ideas'); },
+    returnForRevision: function (ideaId, reason) { return call('POST', '/api/admin/ideas/' + ideaId + '/revision', { reason: reason }); },
+    decideDeletion: function (ideaId, approve, reason) { return call('POST', '/api/admin/ideas/' + ideaId + '/deletion', { approve: approve, reason: reason || null }); },
+    ballots: function (surveyId) { return call('GET', '/api/admin/surveys/' + surveyId + '/ballots'); },
     activeSurveys: function () { return call('GET', '/api/surveys'); },
     surveyResults: function (surveyId) { return call('GET', '/api/results?survey_id=' + surveyId); },
     createSurvey: function (survey) { return call('POST', '/api/admin/surveys', survey); },

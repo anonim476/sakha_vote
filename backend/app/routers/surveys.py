@@ -1,14 +1,14 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
 from .auth import public_name
-from ..models import Comment, CommentReport, Survey, SurveyOption, SurveyStatus, User, Vote
+from ..models import BallotEvent, Comment, Initiative, InitiativeStatus, CommentReport, Survey, SurveyOption, SurveyStatus, User, Vote
 from ..schemas import CommentIn, CommentOut, ReportIn, ResultsOut, SurveyOut, VoteIn, VoteOut
 
 router = APIRouter(prefix="/api", tags=["surveys"])
@@ -16,14 +16,19 @@ router = APIRouter(prefix="/api", tags=["surveys"])
 
 def survey_out(db: Session, survey: Survey, user: User | None) -> SurveyOut:
     voted = db.scalar(select(Vote.option_id).where(Vote.survey_id == survey.id, Vote.user_id == user.id)) if user else None
-    return SurveyOut.model_validate(survey).model_copy(update={"voted_option_id": voted})
+    total = db.scalar(select(func.count(Vote.id)).where(Vote.survey_id == survey.id)) or 0
+    return SurveyOut.model_validate(survey).model_copy(update={"voted_option_id": voted, "votes_total": total})
 
 
 @router.get("/surveys", response_model=list[SurveyOut])
 def list_surveys(status: str | None = "active", user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
-    query = select(Survey).order_by(Survey.starts_at.desc())
+    # отменённые голосования и голосования по удалённым идеям жителям не показываются
+    deleted = select(Initiative.id).where(Initiative.status == InitiativeStatus.DELETED.value)
+    query = select(Survey).where(or_(Survey.idea_id.is_(None), Survey.idea_id.not_in(deleted))).order_by(Survey.starts_at.desc())
     if status and status != "all":
         query = query.where(Survey.status == status)
+    else:
+        query = query.where(Survey.status.in_((SurveyStatus.ACTIVE.value, SurveyStatus.CLOSED.value)))
     return [survey_out(db, survey, user) for survey in db.scalars(query)]
 
 
@@ -105,11 +110,38 @@ def vote(payload: VoteIn, user: User = Depends(get_current_user), db: Session = 
         raise HTTPException(status_code=403, detail="This survey is limited to your district")
     db.add(Vote(user_id=user.id, survey_id=survey.id, option_id=option.id))
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail="You already voted in this survey")
+    db.add(BallotEvent(user_id=user.id, action="vote", survey_id=survey.id, option_id=option.id))
+    db.commit()
     return VoteOut(survey_id=survey.id, option_id=option.id, message="Vote accepted")
+
+
+def check_open(survey: Survey) -> None:
+    if survey.status != SurveyStatus.ACTIVE.value:
+        raise HTTPException(status_code=403, detail="Survey is not active")
+    now = datetime.now(timezone.utc)
+    if survey.ends_at and survey.ends_at < now:
+        raise HTTPException(status_code=403, detail="Survey has ended")
+
+
+@router.delete("/vote/{survey_id}", response_model=VoteOut)
+def cancel_vote(survey_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Отменить голос можно, пока голосование идёт; затем можно проголосовать заново. Всё пишется в журнал."""
+    survey = db.get(Survey, survey_id)
+    if not survey:
+        raise HTTPException(status_code=404, detail="Survey not found")
+    check_open(survey)
+    vote_row = db.scalar(select(Vote).where(Vote.survey_id == survey.id, Vote.user_id == user.id))
+    if not vote_row:
+        raise HTTPException(status_code=404, detail="You have not voted in this survey")
+    option_id = vote_row.option_id
+    db.delete(vote_row)
+    db.add(BallotEvent(user_id=user.id, action="unvote", survey_id=survey.id, option_id=option_id))
+    db.commit()
+    return VoteOut(survey_id=survey.id, option_id=option_id, message="Vote withdrawn")
 
 
 @router.get("/results", response_model=ResultsOut)

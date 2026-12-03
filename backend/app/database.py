@@ -1,7 +1,8 @@
-from collections.abc import Generator
+from collections.abc import AsyncGenerator
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from .config import get_settings
 
@@ -11,8 +12,21 @@ class Base(DeclarativeBase):
 
 
 settings = get_settings()
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
-engine = create_engine(settings.database_url, connect_args=connect_args)
+if settings.database_url.startswith("sqlite"):
+    # Без ограниченного пула: соединение с файлом SQLite открывается за доли миллисекунды. С пулом в 15 (и даже 60)
+    # соединений при 100 одновременных жителях запросы держали соединение, ожидая свободный поток, а потоки ждали
+    # соединение — сервер зависал на 30 секунд (найдено нагрузочным тестом 02.12). Запись ждёт свободную базу до 15 с.
+    engine = create_engine(settings.database_url, connect_args={"check_same_thread": False, "timeout": 15}, poolclass=NullPool)
+
+    @event.listens_for(engine, "connect")
+    def _sqlite_pragmas(connection, _record):
+        cursor = connection.cursor()
+        # WAL: чтение не ждёт записи (лента открывается, пока кто-то голосует)
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
+else:
+    engine = create_engine(settings.database_url, pool_size=20, max_overflow=20)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
@@ -26,13 +40,40 @@ def upgrade_schema() -> None:
     add_column("users", "district_changed_at", "DATETIME")
     add_column("users", "adult_confirmed_at", "DATETIME")
     add_column("users", "display_name", "VARCHAR(60)")
+    add_column("users", "consent_at", "DATETIME")
+    add_column("users", "notifications_seen_at", "DATETIME")
     add_column("initiatives", "sent_at", "DATETIME")
+    add_column("initiatives", "possible_duplicate_of", "INTEGER")
+    add_column("initiatives", "deletion_requested_at", "DATETIME")
+    add_column("initiatives", "deletion_reason", "TEXT")
+    migrate_single_photos()
     if inspect(engine).has_table("initiatives"):
         from .models import OLD_TOPICS
 
         with engine.begin() as connection:
             for old, new in OLD_TOPICS.items():
                 connection.execute(text("UPDATE initiatives SET topic = :new WHERE topic = :old"), {"old": old, "new": new})
+
+
+def migrate_single_photos() -> None:
+    """Фото из старых колонок photo_url / result_photo_url переносятся в таблицу idea_photos (один раз)."""
+    inspector = inspect(engine)
+    if not (inspector.has_table("initiatives") and inspector.has_table("idea_photos")):
+        return
+    with engine.begin() as connection:
+        for column, kind in (("photo_url", "problem"), ("result_photo_url", "result")):
+            connection.execute(text(
+                f"INSERT INTO idea_photos (idea_id, url, kind, position, created_at) "
+                f"SELECT i.id, i.{column}, '{kind}', 0, i.created_at FROM initiatives i "
+                f"WHERE i.{column} IS NOT NULL AND i.{column} != '' "
+                f"AND NOT EXISTS (SELECT 1 FROM idea_photos p WHERE p.idea_id = i.id AND p.kind = '{kind}')"
+            ))
+        if inspector.has_table("idea_events"):
+            # у идей, созданных до появления истории, первая запись — дата подачи
+            connection.execute(text(
+                "INSERT INTO idea_events (idea_id, kind, created_at) SELECT i.id, 'created', i.created_at FROM initiatives i "
+                "WHERE NOT EXISTS (SELECT 1 FROM idea_events e WHERE e.idea_id = i.id)"
+            ))
 
 
 def add_column(table: str, column: str, ddl: str) -> None:
@@ -42,7 +83,8 @@ def add_column(table: str, column: str, ddl: str) -> None:
             connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
-def get_db() -> Generator[Session, None, None]:
+async def get_db() -> AsyncGenerator[Session, None]:
+    # async: сессия закрывается в цикле событий сразу после ответа, не дожидаясь свободного потока
     db = SessionLocal()
     try:
         yield db

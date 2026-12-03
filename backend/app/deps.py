@@ -17,6 +17,9 @@ def get_current_user(authorization: str | None = Header(default=None), db: Sessi
     user = db.get(User, user_id)
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User is inactive or missing")
+    # Закрываем транзакцию и отдаём соединение в пул: дальше запрос может ждать свободный поток,
+    # и при 100 одновременных жителях все соединения оказывались заняты ждущими запросами.
+    db.commit()
     return user
 
 

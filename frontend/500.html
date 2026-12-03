@@ -11,17 +11,7 @@
 <body>
 <a class="skip" href="#main" data-i18n="skip">Перейти к содержимому</a>
 
-<div class="top"><div class="c">
-  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
-    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-    <span class="tl full" data-i18n="a11y.label">Версия для слабовидящих</span>
-    <span class="short" data-i18n="a11y.short">Слабовидящим</span>
-  </button>
-  <div class="lang" role="group" aria-label="Язык / Тыл">
-    <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">Рус</button>
-    <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">Саха</button>
-  </div>
-</div></div>
+
 
 <div class="a11y-bar" id="a11y-panel" hidden><div class="c">
   <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
@@ -39,13 +29,23 @@
   <button class="a11y-reset" type="button" data-i18n="a11y.reset">Обычная версия сайта</button>
 </div></div>
 
-<header class="hd"><div class="c">
+<header class="hd civic-header"><div class="c">
   <a class="brand" href="/">
     <img src="/assets/logo-yakutsk.png" alt="Герб Якутска">
     <div><div class="org" data-i18n="brand.org">Окружная администрация города Якутска</div><div class="bt" data-i18n="brand.title">Голос Горожанина</div><div class="bs" data-i18n="brand.sub">Платформа участия жителей Якутска</div></div>
   </a>
   <a class="hd-link" href="https://yakutskcity.ru/" target="_blank" rel="noopener" data-i18n="top.site">Официальный сайт города</a>
-</div></header>
+<div class="header-panorama" aria-hidden="true"></div><div class="top header-tools">
+  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
+    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span class="tl full" data-i18n="a11y.label">Версия для слабовидящих</span>
+    <span class="short" data-i18n="a11y.short">Слабовидящим</span>
+  </button>
+  <div class="lang" role="group" aria-label="Язык / Тыл">
+    <button class="tool on" type="button" data-lang="ru" lang="ru" aria-pressed="true">Рус</button>
+    <button class="tool" type="button" data-lang="sah" lang="sah" aria-pressed="false">Саха</button>
+  </div>
+</div></div></header>
 
 <main id="main" tabindex="-1">
   <section class="err-page"><div class="c wrap">

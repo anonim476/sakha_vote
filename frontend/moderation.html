@@ -11,14 +11,7 @@
 <body class="mod-page">
 <a class="skip" href="#main">Перейти к содержимому</a>
 
-<div class="top"><div class="c">
-  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
-    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-    <span class="full">Версия для слабовидящих</span><span class="short">Слабовидящим</span>
-  </button>
-  <a class="tool" href="index.html">На платформу</a>
-  <span id="who"></span>
-</div></div>
+
 
 <div class="a11y-bar" id="a11y-panel" hidden><div class="c">
   <div class="a11y-group" role="group" aria-labelledby="a11y-fs">
@@ -36,12 +29,19 @@
   <button class="a11y-reset" type="button">Обычная версия сайта</button>
 </div></div>
 
-<header class="hd"><div class="c">
+<header class="hd civic-header"><div class="c">
   <a class="brand" href="index.html">
     <img src="assets/logo-yakutsk.png" alt="Герб Якутска">
     <div><div class="org">Окружная администрация города Якутска</div><div class="bt">Голос Горожанина</div><div class="bs">Служебный раздел</div></div>
   </a>
-</div></header>
+<div class="header-panorama" aria-hidden="true"></div><div class="top header-tools">
+  <button class="tool a11y" id="btn-a11y" type="button" aria-pressed="false" aria-expanded="false" aria-controls="a11y-panel">
+    <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span class="full">Версия для слабовидящих</span><span class="short">Слабовидящим</span>
+  </button>
+  <a class="tool" href="index.html">На платформу</a>
+  <span id="who"></span>
+</div></div></header>
 <div class="mod-title"><div class="c">
   <h1>Панель модератора</h1>
   <p>Проверка идей, голосования и ход работ по округам Якутска</p>
@@ -54,11 +54,14 @@
         <li><a href="#overview" data-view="overview">Обзор</a></li>
         <li class="grp" aria-hidden="true">Путь идеи</li>
         <li><a href="#queue" data-view="queue">На проверке <span class="count" data-count="queue">0</span></a></li>
+        <li><a href="#support" data-view="support">Сбор поддержки <span class="count" data-count="support">0</span></a></li>
         <li><a href="#ready" data-view="ready">Готовы к голосованию <span class="count" data-count="ready">0</span></a></li>
         <li><a href="#polls" data-view="polls">Голосования <span class="count" data-count="polls">0</span></a></li>
         <li><a href="#work" data-view="work">В работе <span class="count" data-count="work">0</span></a></li>
         <li><a href="#done" data-view="done">Реализовано <span class="count" data-count="done">0</span></a></li>
+        <li><a href="#all" data-view="all">Все идеи</a></li>
         <li class="grp" aria-hidden="true">Служебное</li>
+        <li><a href="#deletion" data-view="deletion">Запросы удаления <span class="count" data-count="deletion">0</span></a></li>
         <li><a href="#comments" data-view="comments">Комментарии <span class="count" data-count="comments">0</span></a></li>
         <li><a href="#journal" data-view="journal">Журнал действий</a></li>
         <li><a href="#users" data-view="users">Пользователи</a></li>
@@ -75,6 +78,7 @@
         <div class="fl grow"><label for="f-q">Поиск по тексту</label><input class="inp" id="f-q" type="search" autocomplete="off" placeholder="например, освещение"></div>
         <div class="fl"><label for="f-district">Округ</label><select class="sel" id="f-district"><option value="">Все округа</option></select></div>
         <div class="fl"><label for="f-topic">Тема</label><select class="sel" id="f-topic"><option value="">Все темы</option></select></div>
+        <div class="fl" id="f-status-box" hidden><label for="f-status">Этап</label><select class="sel" id="f-status"><option value="">Все этапы</option></select></div>
       </form>
 
       <div id="view" aria-busy="true"><p class="hint">Загрузка…</p></div>

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import json
+import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -14,7 +15,10 @@ from .config import get_settings
 from .database import Base, SessionLocal, engine, upgrade_schema
 from .demo import seed_demo
 from .models import District
-from .routers import admin, auth, districts, ideas, surveys, uploads
+# манифест приложения (PWA): в Windows этот тип может быть неизвестен
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+from .routers import admin, auth, districts, ideas, notifications, surveys, uploads
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
@@ -53,6 +57,7 @@ app.include_router(ideas.router)
 app.include_router(surveys.router)
 app.include_router(admin.router)
 app.include_router(uploads.router)
+app.include_router(notifications.router)
 
 
 @app.middleware("http")
@@ -61,6 +66,9 @@ async def revalidate_static(request: Request, call_next):
     response = await call_next(request)
     if not request.url.path.startswith("/api"):
         response.headers.setdefault("Cache-Control", "no-cache")
+    else:
+        # данные меняются после каждого голоса и поддержки: браузер не должен показывать сохранённую копию
+        response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 

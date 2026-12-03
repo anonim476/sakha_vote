@@ -4,6 +4,7 @@
   var ROUTES = [
     { re: /^\/?$/, name: 'home' },
     { re: /^\/ideas$/, name: 'ideas' },
+    { re: /^\/idea\/(\d+)$/, name: 'idea', args: ['id'] },
     { re: /^\/login$/, name: 'login' },
     { re: /^\/votes$/, name: 'votes' },
     { re: /^\/vote\/([^/]+)$/, name: 'vote', args: ['id'] },
@@ -13,7 +14,9 @@
     { re: /^\/resubmit\/(\d+)$/, name: 'submit', args: ['id'] },
     { re: /^\/edit\/(\d+)$/, name: 'submit', args: ['id'] },
     { re: /^\/profile$/, name: 'login' },
-    { re: /^\/before-after$/, name: 'beforeAfter' }
+    { re: /^\/before-after$/, name: 'beforeAfter' },
+    { re: /^\/privacy$/, name: 'privacy' },
+    { re: /^\/notifications$/, name: 'notifications' }
   ];
 
   var view = document.getElementById('view');
@@ -31,20 +34,60 @@
 
   var menuBtn = document.getElementById('menu-btn');
   var nav = document.getElementById('main-nav');
-  function setMenu(open) {
+  var shade = document.getElementById('menu-shade');
+  var closeBtn = document.getElementById('menu-close');
+  var mobile = window.matchMedia('(max-width:800px)');
+  var blocked = [];
+  function setMenu(open, restore) {
     if (!menuBtn || !nav) return;
+    open = !!open && mobile.matches;
+    var wasOpen = nav.classList.contains('open');
     nav.classList.toggle('open', open);
     menuBtn.setAttribute('aria-expanded', String(open));
+    if (shade) shade.hidden = !open;
+    document.body.classList.toggle('drawer-open', open);
+    if (open && !wasOpen) {
+      blocked = Array.from(document.querySelectorAll('body > header, body > main, body > footer, body > .skip, #a11y-panel, #menu-btn')).filter(function(el){return !el.inert;});
+      blocked.forEach(function(el){el.inert=true;});
+      nav.setAttribute('role','dialog'); nav.setAttribute('aria-modal','true');
+      if(closeBtn) closeBtn.focus();
+    } else if (!open) {
+      blocked.forEach(function(el){el.inert=false;}); blocked=[];
+      nav.removeAttribute('role'); nav.removeAttribute('aria-modal');
+      if(wasOpen && restore && mobile.matches) menuBtn.focus();
+    }
   }
-  if (menuBtn) menuBtn.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
-  if (nav) nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  if (menuBtn) menuBtn.addEventListener('click', function () { setMenu(!nav.classList.contains('open'),true); });
+  if (closeBtn) closeBtn.addEventListener('click',function(){setMenu(false,true);});
+  if (shade) shade.addEventListener('click',function(){setMenu(false,true);});
+  if (nav) nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false,true); });
+  mobile.addEventListener('change',function(){setMenu(false);});
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && nav && nav.classList.contains('open')) { setMenu(false); menuBtn.focus(); }
+    if (!nav || !nav.classList.contains('open')) return;
+    if(e.key==='Escape'){e.preventDefault();setMenu(false,true);}
+    if(e.key==='Tab'){
+      var items=Array.from(nav.querySelectorAll('button,a[href]')).filter(function(el){return el.getClientRects().length;});
+      if(!items.length)return;
+      if(e.shiftKey && document.activeElement===items[0]){e.preventDefault();items[items.length-1].focus();}
+      else if(!e.shiftKey && document.activeElement===items[items.length-1]){e.preventDefault();items[0].focus();}
+    }
   });
+  var start=null;
+  document.addEventListener('touchstart',function(e){
+    if(!mobile.matches || e.touches.length!==1){start=null;return;}
+    var t=e.touches[0], opened=nav.classList.contains('open');
+    start=(opened || t.clientX<=28) ? {x:t.clientX,y:t.clientY,opened:opened}:null;
+  },{passive:true});
+  document.addEventListener('touchcancel',function(){start=null;},{passive:true});
+  document.addEventListener('touchend',function(e){
+    if(!start)return;var t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*1.6){if(!start.opened && dx>0)setMenu(true);else if(start.opened && dx<0)setMenu(false,true);}
+    start=null;
+  },{passive:true});
 
   // заголовок вкладки повторяет название раздела
-  var TITLES = { ideas: 'nav.ideas', login: 'top.guest', votes: 'nav.votes', vote: 'nav.votes', results: 'nav.results',
-    news: 'nav.news', submit: 'submit.title', beforeAfter: 'nav.beforeAfter' };
+  var TITLES = { idea: 'nav.ideas', ideas: 'nav.ideas', login: 'top.guest', votes: 'nav.votes', vote: 'nav.votes', results: 'nav.results',
+    news: 'nav.news', submit: 'submit.title', beforeAfter: 'nav.beforeAfter', privacy: 'privacy.title', notifications: 'note.title' };
   var currentTitle = null;
   function updateTitle() {
     var site = UI.t('brand.title') + ' — Якутск';
@@ -95,6 +138,7 @@
     cleanup = null;
 
     view.innerHTML = '';
+    view.dataset.page = path === '/profile' ? 'profile' : match.name;
     if (match.name === 'home') {
       view.appendChild(home);
       cleanup = window.Home.mount(home);

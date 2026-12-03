@@ -6,6 +6,7 @@
     python run.py                 обычный запуск, порт 8000
     python run.py --port 8010     другой порт
     python run.py --no-browser    не открывать браузер
+    python run.py --host 0.0.0.0  открыть сайт телефонам и ноутбукам в той же сети
 """
 import argparse
 import os
@@ -58,6 +59,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Запуск сайта и API")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 — открыть сайт для других устройств в локальной сети")
     args = parser.parse_args()
 
     if sys.version_info < (3, 11):
@@ -77,7 +79,7 @@ def main() -> None:
     print(f"\nСайт:      {url}\nМодерация: {url}moderation.html\nAPI:       {url}docs\nОстановить: Ctrl+C\n", flush=True)
     if not args.no_browser:
         threading.Timer(1.5, webbrowser.open, [url]).start()
-    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port)
+    uvicorn.run("app.main:app", host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

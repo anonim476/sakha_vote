@@ -44,6 +44,7 @@ scp @ssh $archive "${target}:/root/golos.tar.gz"
 if ($LASTEXITCODE -ne 0) { throw 'Не удалось скопировать архив' }
 
 Write-Host '== Установка на сервере'
-$remote = "rm -rf /root/golos-src && mkdir /root/golos-src && tar -xzf /root/golos.tar.gz -C /root/golos-src && ADMIN_PHONES='$AdminPhones' DOMAIN='$Domain' LE_EMAIL='$Email' YANDEX_CLOUD_FOLDER='$yaFolder' YANDEX_CLOUD_API_KEY='$yaKey' bash /root/golos-src/deploy/install.sh"
+# переводы строк Windows (CRLF) в скриптах ломают bash на сервере — убираем их перед запуском
+$remote = "rm -rf /root/golos-src && mkdir /root/golos-src && tar -xzf /root/golos.tar.gz -C /root/golos-src && sed -i 's/\r`$//' /root/golos-src/deploy/*.sh /root/golos-src/deploy/*.conf && ADMIN_PHONES='$AdminPhones' DOMAIN='$Domain' LE_EMAIL='$Email' YANDEX_CLOUD_FOLDER='$yaFolder' YANDEX_CLOUD_API_KEY='$yaKey' bash /root/golos-src/deploy/install.sh"
 ssh @ssh $target $remote
 if ($LASTEXITCODE -ne 0) { throw 'Установка завершилась с ошибкой' }

@@ -1044,3 +1044,10 @@ def test_new_idea_with_place(client, login):
     author = login(RESIDENT, district_id=1)
     res = client.post("/api/ideas", json={**IDEA, "district_id": 1, "lat": 62.0281, "lon": 129.7326}, headers=author)
     assert res.status_code == 201 and (res.json()["lat"], res.json()["lon"]) == (62.0281, 129.7326)
+
+
+def test_data_export_includes_idea_place(client, login):
+    author = login(RESIDENT, district_id=1)
+    client.post("/api/ideas", json={**IDEA, "lat": 62.0281, "lon": 129.7326}, headers=author)
+    data = client.get("/api/auth/me/export", headers=author).json()
+    assert (data["ideas"][0]["lat"], data["ideas"][0]["lon"]) == (62.0281, 129.7326)

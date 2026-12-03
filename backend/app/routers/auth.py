@@ -191,7 +191,7 @@ def export_my_data(user: User = Depends(get_current_user), db: Session = Depends
             "role": user.role, "registered_at": iso(user.created_at), "adult_confirmed_at": iso(user.adult_confirmed_at), "consent_at": iso(user.consent_at),
         },
         "ideas": [{"id": i.id, "title": i.title, "description": i.description, "status": i.status, "created_at": iso(i.created_at),
-                   "photos": [p.url for p in i.photos]} for i in ideas],
+                   "photos": [p.url for p in i.photos], "lat": i.lat, "lon": i.lon} for i in ideas],
         "comments": [{"id": c.id, "survey_id": c.survey_id, "text": c.text, "hidden": c.hidden, "created_at": iso(c.created_at)} for c in comments],
         "votes": [{"survey_id": v.survey_id, "option_id": v.option_id, "created_at": iso(v.created_at)} for v in votes],
         "supports": [{"idea_id": s.idea_id, "created_at": iso(s.created_at)} for s in supports],

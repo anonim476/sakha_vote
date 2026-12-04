@@ -172,9 +172,15 @@ ufw --force enable >/dev/null
 systemctl enable --now fail2ban >/dev/null 2>&1 || true
 
 echo "== Проверка"
-curl -fsS -o /dev/null -w "сайт: HTTP %{http_code}\n" http://127.0.0.1/
-curl -fsS -o /dev/null -w "API:  HTTP %{http_code}\n" http://127.0.0.1/api/districts
-curl -s -o /dev/null -w "404:  HTTP %{http_code}\n" http://127.0.0.1/no-such-page || true
+# с доменом nginx отвечает только на своё имя (по IP — 404), поэтому проверяем через домен, но на этом же сервере
+if [ -n "$DOMAIN" ]; then
+  LOCAL="https://$DOMAIN"; RESOLVE=(--resolve "$DOMAIN:443:127.0.0.1")
+else
+  LOCAL="http://127.0.0.1"; RESOLVE=()
+fi
+curl -fsS "${RESOLVE[@]}" -o /dev/null -w "сайт: HTTP %{http_code}\n" "$LOCAL/"
+curl -fsS "${RESOLVE[@]}" -o /dev/null -w "API:  HTTP %{http_code}\n" "$LOCAL/api/districts"
+curl -s "${RESOLVE[@]}" -o /dev/null -w "404:  HTTP %{http_code}\n" "$LOCAL/no-such-page" || true
 
 if [ -n "$DOMAIN" ]; then
   curl -fsS -o /dev/null -w "HTTPS: HTTP %{http_code}

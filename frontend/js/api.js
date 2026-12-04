@@ -61,7 +61,12 @@
     var headers = { Accept: 'application/json' };
     if (body) headers['Content-Type'] = 'application/json';
     if (auth.token) headers.Authorization = 'Bearer ' + auth.token;
-    return fetch(BASE + path, { method: method, headers: headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined }).then(function (r) {
+    return fetch(BASE + path, { method: method, headers: headers, cache: 'no-store', body: body ? JSON.stringify(body) : undefined }).catch(function () {
+      // сервер не ответил (нет интернета или сервер недоступен): понятный текст вместо «Failed to fetch»
+      var err = new Error(window.UI ? UI.t('common.offline') : 'Нет связи с сервером');
+      err.status = 0;
+      throw err;
+    }).then(function (r) {
       return r.text().then(function (text) {
         var data = null;
         if (text) { try { data = JSON.parse(text); } catch (e) { data = { detail: text }; } }
@@ -129,6 +134,7 @@
       surveyId: raw.survey_id,
       support: { current: raw.support_count, max: raw.support_threshold },
       supported: raw.supported,
+      commentCount: raw.comment_count || 0,
       canSupport: !!(auth.user && auth.user.districtId === districtId)
     };
   }
@@ -239,6 +245,12 @@
     };
   }
 
+  function commentsOf(path) {
+    return Promise.all([call('GET', path), districtList()]).then(function (r) {
+      return r[0].map(function (c) { return { id: c.id, text: c.text, date: c.created_at, mine: c.mine, reported: c.reported, author: c.author, districtId: codeOf(r[1], c.district_id) }; });
+    });
+  }
+
   var translationStatus = null;
   var translationMemo = {};
 
@@ -315,11 +327,7 @@
       });
     },
     survey: survey,
-    comments: function (surveyId) {
-      return Promise.all([call('GET', '/api/surveys/' + encodeURIComponent(surveyId) + '/comments'), districtList()]).then(function (r) {
-        return r[0].map(function (c) { return { id: c.id, text: c.text, date: c.created_at, mine: c.mine, reported: c.reported, author: c.author, districtId: codeOf(r[1], c.district_id) }; });
-      });
-    },
+    comments: function (surveyId) { return commentsOf('/api/surveys/' + encodeURIComponent(surveyId) + '/comments'); },
     addComment: function (surveyId, text) { return call('POST', '/api/surveys/' + encodeURIComponent(surveyId) + '/comments', { text: text }); },
     results: results,
     vote: function (surveyId, optionId) {
@@ -408,6 +416,9 @@
     allIdeas: function () { return call('GET', '/api/admin/ideas'); },
     returnForRevision: function (ideaId, reason) { return call('POST', '/api/admin/ideas/' + ideaId + '/revision', { reason: reason }); },
     decideDeletion: function (ideaId, approve, reason) { return call('POST', '/api/admin/ideas/' + ideaId + '/deletion', { approve: approve, reason: reason || null }); },
+    removeIdea: function (ideaId, reason) { return call('POST', '/api/admin/ideas/' + ideaId + '/remove', { reason: reason }); },
+    ideaComments: function (ideaId) { return commentsOf('/api/ideas/' + encodeURIComponent(ideaId) + '/comments'); },
+    addIdeaComment: function (ideaId, text) { return call('POST', '/api/ideas/' + encodeURIComponent(ideaId) + '/comments', { text: text }); },
     ballots: function (surveyId) { return call('GET', '/api/admin/surveys/' + surveyId + '/ballots'); },
     activeSurveys: function () { return call('GET', '/api/surveys'); },
     surveyResults: function (surveyId) { return call('GET', '/api/results?survey_id=' + surveyId); },

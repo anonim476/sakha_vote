@@ -121,6 +121,7 @@ class InitiativeOut(ORMModel):
     possible_duplicate_of: int | None = None
     deletion_requested_at: datetime | None = None
     support_count: int = 0
+    comment_count: int = 0
     support_threshold: int = 0
     supported: bool = False
     survey_id: int | None = None
@@ -184,7 +185,9 @@ class AdminCommentOut(BaseModel):
     id: int
     text: str
     created_at: datetime
-    survey_id: int
+    survey_id: int | None = None
+    idea_id: int | None = None
+    # о чём комментарий: вопрос голосования или название идеи
     survey_title: str
     author_phone: str
     author_name: str | None = None

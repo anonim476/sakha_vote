@@ -2,10 +2,10 @@
 (function () {
   var Views = window.Views = window.Views || {};
   // у каких событий показываем пояснение модератора
-  var WITH_COMMENT = { rejected: 'event.reason', revision: 'event.reason', deletion_declined: 'event.reason', voting_closed: 'event.winner', completed: 'event.result', progress_updated: 'event.result' };
+  var WITH_COMMENT = { rejected: 'event.reason', revision: 'event.reason', deletion_declined: 'event.reason', removed: 'event.reason', voting_closed: 'event.winner', completed: 'event.result', progress_updated: 'event.result' };
 
   function itemHtml(n) {
-    var link = n.kind === 'deleted' ? '<b>' + UI.esc(n.idea_title) + '</b>' : '<a href="#/idea/' + n.idea_id + '">' + UI.esc(n.idea_title) + '</a>';
+    var link = n.kind === 'deleted' || n.kind === 'removed' ? '<b>' + UI.esc(n.idea_title) + '</b>' : '<a href="#/idea/' + n.idea_id + '">' + UI.esc(n.idea_title) + '</a>';
     var note = WITH_COMMENT[n.kind] && n.comment ? '<p class="hint" ' + UI.i18n(WITH_COMMENT[n.kind], { text: n.comment }) + '></p>' : '';
     return '<li class="note-item' + (n.unread ? ' unread' : '') + '">' +
       '<time datetime="' + UI.esc(n.created_at) + '">' + UI.esc(UI.formatDate(n.created_at) + ', ' + UI.formatTime(n.created_at)) + '</time>' +

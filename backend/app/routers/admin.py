@@ -196,6 +196,27 @@ def decide_deletion(idea_id: int, payload: DeletionDecisionIn, moderator: User =
     return admin_ideas(db, [idea])[0]
 
 
+REMOVABLE = (InitiativeStatus.SUPPORT.value, InitiativeStatus.READY_FOR_SURVEY.value)
+
+
+@router.post("/ideas/{idea_id}/remove", response_model=AdminIdeaOut)
+def remove_idea(idea_id: int, payload: RevisionIn, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
+    """Удалить идею на сборе поддержки (нарушение правил, дубль и т. п.): исчезает с сайта, автор видит причину.
+    Запись остаётся в базе для проверки, поддержка не удаляется."""
+    idea = db.get(Initiative, idea_id)
+    if not idea:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    if idea.status not in REMOVABLE:
+        raise HTTPException(status_code=409, detail="Only initiatives collecting support can be removed")
+    reason = " ".join(payload.reason.split())
+    idea.status = InitiativeStatus.DELETED.value
+    add_event(db, idea.id, "removed", moderator.id, reason)
+    log_action(db, moderator, "initiative", idea.id, "remove", reason)
+    db.commit()
+    db.refresh(idea)
+    return admin_ideas(db, [idea])[0]
+
+
 @router.get("/surveys/{survey_id}/ballots", response_model=BallotsOut)
 def survey_ballots(survey_id: int, moderator: User = Depends(require_moderator), db: Session = Depends(get_db)):
     """Голоса по аккаунтам: номер со скрытыми цифрами, округ, вариант и время; отменённые отдельно. Просмотр пишется в журнал."""
@@ -219,8 +240,9 @@ def survey_ballots(survey_id: int, moderator: User = Depends(require_moderator),
 
 def comment_out(comment: Comment, db: Session) -> AdminCommentOut:
     reasons = dict(db.execute(select(CommentReport.reason, func.count(CommentReport.id)).where(CommentReport.comment_id == comment.id).group_by(CommentReport.reason)).all())
+    title = comment.survey.title if comment.survey else comment.idea.title if comment.idea else ""
     return AdminCommentOut(id=comment.id, text=comment.text, created_at=comment.created_at, survey_id=comment.survey_id,
-                           survey_title=comment.survey.title, author_phone=comment.user.phone, author_name=comment.user.display_name,
+                           idea_id=comment.idea_id, survey_title=title, author_phone=comment.user.phone, author_name=comment.user.display_name,
                            hidden=comment.hidden, reports=sum(reasons.values()), reasons=reasons)
 
 

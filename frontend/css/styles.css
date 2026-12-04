@@ -1073,3 +1073,16 @@ html.theme-wb .leaflet-control-zoom a,html.theme-bw .leaflet-control-zoom a{text
 .push-card{margin-top:28px;display:grid;gap:12px;justify-items:start}
 .push-card h2{font-size:22px;margin:0}
 .push-card .mut{margin:0}
+/* Голосование: ход голосования для всех */
+.poll-live{margin-top:20px}
+.poll-live:empty{display:none}
+.poll-login{display:grid;gap:12px;justify-items:start;margin-bottom:4px}
+.poll-progress{margin-top:8px;padding:12px 16px;border:1px solid var(--frame);border-radius:12px;background:#f6f8fc}
+.poll-progress summary{cursor:pointer;font-weight:600;min-height:var(--tap);display:flex;align-items:center;gap:10px;list-style:none}
+.poll-progress summary::-webkit-details-marker{display:none}
+.poll-progress summary::before{content:'';width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+.poll-progress[open] summary::before{transform:rotate(45deg)}
+html.theme-wb .poll-progress{background:#000!important}
+/* Комментарии на странице идеи; без рамки при щелчке по округу на карте */
+.idea-comments{margin-top:32px}
+.leaflet-container path.leaflet-interactive:focus,.leaflet-container path.leaflet-interactive:focus-visible{outline:none}

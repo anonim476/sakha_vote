@@ -84,6 +84,44 @@
     return out;
   };
 
+  // Поле номера с маской: курсор остаётся там, где правят (а не прыгает в конец);
+  // Backspace / Delete рядом со скобкой или дефисом стирают ближайшую цифру.
+  UI.bindPhoneInput = function (inp, onChange) {
+    function digitsIn(text) { return UI.phoneDigits(text).length; }
+    function caretAfter(value, n) {
+      if (n <= 0) return Math.min(value.length, value.indexOf('7') + 1 || value.length);
+      var seen = 0;
+      for (var i = 0; i < value.length; i++) {
+        if (/\d/.test(value.charAt(i)) && ++seen === n) return i + 1;
+      }
+      return value.length;
+    }
+    function apply(raw, caretDigits) {
+      var d = UI.phoneDigits(raw);
+      // маска сама дописывает 7 впереди, если номер начали без кода страны
+      if (d && d.charAt(0) !== '7' && d.charAt(0) !== '8') caretDigits += 1;
+      var masked = UI.maskPhone(raw);
+      inp.value = masked;
+      var pos = caretAfter(masked, Math.min(caretDigits, digitsIn(masked)));
+      try { inp.setSelectionRange(pos, pos); } catch (e) {}
+      if (onChange) onChange();
+    }
+    inp.addEventListener('keydown', function (e) {
+      if ((e.key !== 'Backspace' && e.key !== 'Delete') || inp.selectionStart !== inp.selectionEnd) return;
+      var v = inp.value, pos = inp.selectionStart;
+      var i = e.key === 'Backspace' ? pos - 1 : pos;
+      // перешагиваем скобки, пробелы и дефисы до цифры
+      while (i >= 0 && i < v.length && !/\d/.test(v.charAt(i))) i += e.key === 'Backspace' ? -1 : 1;
+      if (i < 0 || i >= v.length || i < 2) return;  // «+7» не стираем по одной цифре
+      e.preventDefault();
+      apply(v.slice(0, i) + v.slice(i + 1), digitsIn(v.slice(0, i)));
+    });
+    inp.addEventListener('input', function () {
+      var pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+      apply(inp.value, digitsIn(inp.value.slice(0, pos)));
+    });
+  };
+
   // — даты: по-русски «3 декабря 2026», на саха «2026 с. ахсынньы 3 күнэ» (своя таблица: саха-локаль в браузерах не гарантирована) —
   var MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   var MONTHS_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];

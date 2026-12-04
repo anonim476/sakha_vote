@@ -85,10 +85,12 @@
         : '<p class="hint" style="margin-top:16px" ' + UI.i18n('comments.empty') + '></p>');
   }
 
-  function loadComments(surveyId) {
-    var box = document.getElementById('comments');
+  // Комментарии к голосованию или к идее: target = { box, list(), add(text) }
+  function mountComments(target) {
+    var box = target.box;
     if (!box) return;
-    window.API.comments(surveyId).then(function (list) {
+    function reload() { mountComments(target); }
+    target.list().then(function (list) {
       box.innerHTML = commentsHtml(list);
       UI.apply(box);
       box.querySelector('.comment-list') && box.querySelector('.comment-list').addEventListener('click', function (e) {
@@ -100,9 +102,9 @@
           text: UI.t('comments.reportText'),
           actions: ['insult', 'spam', 'personal', 'other'].map(function (reason) {
             return { label: UI.t('report.' + reason), onClick: function () {
-              window.API.reportComment(id, reason).then(function () { loadComments(surveyId); }).catch(function (err) {
+              window.API.reportComment(id, reason).then(reload).catch(function (err) {
                 if (err.status === 401) Router.go('#/login?next=' + encodeURIComponent(location.hash));
-                else loadComments(surveyId);
+                else reload();
               });
             } };
           }).concat([{ label: UI.t('dup.close'), primary: true }])
@@ -118,13 +120,27 @@
         function show(key) { err.setAttribute('data-i18n', key); err.hidden = false; UI.apply(err); area.focus(); }
         err.hidden = true;
         if (text.length < 3) { show('comments.short'); return; }
-        window.API.addComment(surveyId, text).then(function () { loadComments(surveyId); }).catch(function (e2) {
+        target.add(text).then(reload).catch(function (e2) {
           if (e2.status === 401) { Router.go('#/login?next=' + encodeURIComponent(location.hash)); return; }
           show(e2.status === 429 ? 'comments.limit' : 'common.error');
         });
       });
     }).catch(function () { box.innerHTML = ''; });
   }
+
+  function loadComments(surveyId) {
+    mountComments({ box: document.getElementById('comments'),
+      list: function () { return window.API.comments(surveyId); },
+      add: function (text) { return window.API.addComment(surveyId, text); } });
+  }
+  // для страницы идеи: комментарии на сборе поддержки, в работе и в «Было — Стало»
+  window.Comments = {
+    idea: function (box, ideaId) {
+      mountComments({ box: box,
+        list: function () { return window.API.ideaComments(ideaId); },
+        add: function (text) { return window.API.addIdeaComment(ideaId, text); } });
+    }
+  };
 
   // отмена голоса: пока голосование идёт, можно снять голос и проголосовать заново
   function unvoteHtml(survey) {
@@ -262,14 +278,28 @@
         }).catch(function () {
           body.innerHTML = '<div class="alert err" role="alert"><span>' + UI.esc(UI.t('common.error')) + '</span></div>';
         });
-      } else if (window.API.isAuthed() && !survey.canVote) {
-        body.innerHTML = '<p class="lock">' + UI.lockIcon + '<span ' +
-          UI.i18n('poll.foreign', { district: UI.districtOf(survey.districtId) }) + '></span></p>';
-        UI.apply(body);
       } else {
-        body.innerHTML = formHtml(survey);
+        // ход голосования открыт всем: житель другого округа и гость видят текущие итоги, голосуют только жители округа
+        var authed = window.API.isAuthed();
+        var head = authed && !survey.canVote
+          ? '<p class="lock">' + UI.lockIcon + '<span ' + UI.i18n('poll.foreign', { district: UI.districtOf(survey.districtId) }) + '></span></p>'
+          : !authed
+            ? '<div class="note poll-login"><span ' + UI.i18n('poll.loginToVote') + '></span>' +
+              '<a class="btn p" href="#/login?next=' + encodeURIComponent('#/vote/' + survey.id) + '" ' + UI.i18n('top.guest') + '></a></div>'
+            : formHtml(survey);
+        body.innerHTML = head + '<div class="poll-live" id="poll-live"></div>';
         UI.apply(body);
-        bindForm(survey, body);
+        if (authed && survey.canVote) bindForm(survey, body);
+        window.API.results(survey.id).then(function (res) {
+          var live = body.querySelector('#poll-live');
+          if (!live) return;
+          var html = resultsHtml(res, '', 'h3');
+          // тот, кто может голосовать, видит ход голосования по желанию — чтобы чужие голоса не подсказывали выбор
+          live.innerHTML = authed && survey.canVote
+            ? '<details class="poll-progress"><summary ' + UI.i18n('poll.showProgress') + '></summary>' + html + '</details>'
+            : html;
+          UI.apply(live);
+        }).catch(function () {});
       }
     }
 

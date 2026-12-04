@@ -49,12 +49,37 @@ def upgrade_schema() -> None:
     add_column("initiatives", "lat", "FLOAT")
     add_column("initiatives", "lon", "FLOAT")
     migrate_single_photos()
+    migrate_comment_targets()
     if inspect(engine).has_table("initiatives"):
         from .models import OLD_TOPICS
 
         with engine.begin() as connection:
             for old, new in OLD_TOPICS.items():
                 connection.execute(text("UPDATE initiatives SET topic = :new WHERE topic = :old"), {"old": old, "new": new})
+
+
+def migrate_comment_targets() -> None:
+    """Комментарии к идеям: в старой таблице comments поле survey_id обязательное — перестраиваем её один раз.
+    SQLite не умеет снимать NOT NULL, поэтому: переименовать старую, создать новую по модели, перенести строки (id сохраняются)."""
+    inspector = inspect(engine)
+    if not inspector.has_table("comments"):
+        return
+    cols = {c["name"]: c for c in inspector.get_columns("comments")}
+    if "idea_id" in cols and cols["survey_id"]["nullable"]:
+        return
+    from .models import Comment
+
+    with engine.begin() as connection:
+        for index in inspector.get_indexes("comments"):
+            connection.execute(text(f'DROP INDEX IF EXISTS "{index["name"]}"'))
+        # иначе SQLite перепишет ссылку comment_reports → comments на временное имя, и жалобы останутся без таблицы
+        connection.execute(text("PRAGMA legacy_alter_table = ON"))
+        connection.execute(text("ALTER TABLE comments RENAME TO comments__old"))
+        Comment.__table__.create(connection)
+        connection.execute(text("INSERT INTO comments (id, survey_id, user_id, text, hidden, created_at) "
+                                "SELECT id, survey_id, user_id, text, hidden, created_at FROM comments__old"))
+        connection.execute(text("DROP TABLE comments__old"))
+        connection.execute(text("PRAGMA legacy_alter_table = OFF"))
 
 
 def migrate_single_photos() -> None:

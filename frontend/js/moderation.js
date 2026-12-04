@@ -30,9 +30,10 @@
   var ACTIONS = {
     approve: 'Идея принята', reject: 'Идея отклонена', start_survey: 'Запущено голосование', close: 'Голосование завершено',
     in_progress: 'Ход работ обновлён', completed: 'Идея реализована', revision: 'Возвращена на доработку', cancel: 'Голосование отменено',
-    delete_approved: 'Идея удалена по запросу автора', delete_declined: 'В удалении отказано', view_ballots: 'Просмотр голосов по аккаунтам', hide_comment: 'Комментарий скрыт', restore_comment: 'Комментарий возвращён', dismiss_reports: 'Жалобы отклонены'
+    remove: 'Идея удалена модератором', delete_approved: 'Идея удалена по запросу автора', delete_declined: 'В удалении отказано', view_ballots: 'Просмотр голосов по аккаунтам', hide_comment: 'Комментарий скрыт', restore_comment: 'Комментарий возвращён', dismiss_reports: 'Жалобы отклонены'
   };
   var DONE = {
+    removeidea: 'Идея удалена, автор увидит причину.',
     approve: 'Идея принята и собирает поддержку.', reject: 'Идея отклонена, автор увидит причину.', start: 'Голосование запущено.',
     revision: 'Идея возвращена автору на доработку.', duplicate: 'Идея отклонена как дубль.', remove: 'Идея удалена.', keep: 'В удалении отказано, автор увидит причину.',
     close: 'Голосование завершено.', work: 'Идея переведена в работу.', hide: 'Комментарий скрыт.', restore: 'Комментарий возвращён.', dismiss: 'Жалобы отклонены, комментарий остаётся.', save: 'Ход работ сохранён.', complete: 'Идея отмечена реализованной.'
@@ -164,7 +165,8 @@
       var pct = Math.min(100, Math.round(idea.support_count * 100 / Math.max(1, idea.support_threshold)));
       return ideaCard(idea, {
         facts: [['Поддержали', idea.support_count + ' из ' + idea.support_threshold]],
-        extra: '<div class="pb" role="img" aria-label="Собрано ' + pct + '% подписей"><div style="width:' + pct + '%"></div></div>'
+        extra: '<div class="pb" role="img" aria-label="Собрано ' + pct + '% подписей"><div style="width:' + pct + '%"></div></div>',
+        actions: removePanel()
       });
     },
     all: function (idea) {
@@ -384,6 +386,14 @@
     if (current === 'users') loadUsers().catch(function (err) { say(err.message, true); });
   }
 
+  // удалить идею на сборе поддержки: нарушение правил, дубль, не относится к городу — причину увидит автор
+  function removePanel() {
+    return '<div class="mod-buttons">' + toggle('removeidea', 'Удалить идею', 'danger') + '</div>' +
+      '<div class="mod-panel" data-panel="removeidea" hidden><p><b>Удалить идею?</b> Она исчезнет с сайта, собранная поддержка не засчитается. Данные останутся в базе для проверки.</p>' +
+      field('Причина — её увидит автор', '<textarea class="inp ta" name="removereason" maxlength="2000"></textarea>') +
+      '<div class="mod-buttons">' + button('removeidea', 'Да, удалить', 'danger') + '</div></div>';
+  }
+
   // — действия —
   // Возвращает запрос или текст ошибки заполнения.
   function run(action, id, value) {
@@ -410,6 +420,7 @@
       return API.moderate(id, 'reject', 'Такая идея уже подана: №' + idea0.possible_duplicate_of + (idea0.duplicate_title ? ' «' + idea0.duplicate_title + '»' : '') + '. Поддержите её.', value('topic'));
     }
     if (action === 'remove') return API.decideDeletion(id, true, null);
+    if (action === 'removeidea') return value('removereason').length >= 3 ? API.removeIdea(id, value('removereason')) : 'Напишите причину удаления (от 3 символов).';
     if (action === 'keep') return value('keep').length >= 3 ? API.decideDeletion(id, false, value('keep')) : 'Напишите причину отказа.';
     if (action === 'hide' || action === 'restore') return API.hideComment(id, action === 'hide');
     if (action === 'dismiss') return API.dismissReports(id);

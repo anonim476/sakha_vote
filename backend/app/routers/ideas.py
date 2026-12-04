@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user, get_optional_user
-from ..models import BallotEvent, District, IdeaEvent, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, Topic, User, add_event, utcnow
+from ..models import BallotEvent, Comment, District, IdeaEvent, Initiative, InitiativeStatus, Support, Survey, SurveyStatus, Topic, User, add_event, utcnow
 from ..ideas_common import find_duplicate, set_photos
 from ..schemas import DeletionRequestIn, EventOut, InitiativeCreate, InitiativeDetail, InitiativeOut, SupportOut
 from .auth import public_name
@@ -48,6 +48,7 @@ def list_ideas(status: str | None = None, district_id: int | None = None, topic:
     counts = dict(db.execute(select(Support.idea_id, func.count(Support.id)).group_by(Support.idea_id)).all())
     mine = set(db.scalars(select(Support.idea_id).where(Support.user_id == user.id))) if user else set()
     surveys = dict(db.execute(select(Survey.idea_id, Survey.id).where(Survey.status == SurveyStatus.ACTIVE.value, Survey.idea_id.is_not(None)).order_by(Survey.id)).all())
+    comments = dict(db.execute(select(Comment.idea_id, func.count(Comment.id)).where(Comment.idea_id.is_not(None), Comment.hidden.is_(False)).group_by(Comment.idea_id)).all())
     threshold = get_settings().support_threshold
     return [
         InitiativeOut.model_validate(idea).model_copy(update={
@@ -55,6 +56,7 @@ def list_ideas(status: str | None = None, district_id: int | None = None, topic:
             "support_threshold": threshold,
             "supported": idea.id in mine,
             "survey_id": surveys.get(idea.id),
+            "comment_count": comments.get(idea.id, 0),
         })
         for idea in ideas
     ]

@@ -99,6 +99,43 @@ def add_comment(survey_id: int, payload: CommentIn, user: User = Depends(get_cur
     return comment_view(comment, user)
 
 
+# — комментарии к идеям: сбор поддержки, работа и «Было — Стало» (у голосования — свои, выше) —
+IDEA_COMMENTABLE = (InitiativeStatus.SUPPORT.value, InitiativeStatus.READY_FOR_SURVEY.value,
+                    InitiativeStatus.IN_PROGRESS.value, InitiativeStatus.COMPLETED.value)
+
+
+def commentable_idea(db: Session, idea_id: int) -> Initiative:
+    idea = db.get(Initiative, idea_id)
+    if not idea or idea.status not in IDEA_COMMENTABLE:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+    return idea
+
+
+@router.get("/ideas/{idea_id}/comments", response_model=list[CommentOut])
+def list_idea_comments(idea_id: int, limit: int = 50, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    commentable_idea(db, idea_id)
+    query = select(Comment).where(Comment.idea_id == idea_id, Comment.hidden.is_(False)).order_by(Comment.id.desc()).limit(min(max(limit, 1), 100))
+    comments = list(db.scalars(query))
+    reported = set(db.scalars(select(CommentReport.comment_id).where(CommentReport.user_id == user.id))) if user else set()
+    return [comment_view(c, user, reported) for c in comments]
+
+
+@router.post("/ideas/{idea_id}/comments", response_model=CommentOut, status_code=201)
+def add_idea_comment(idea_id: int, payload: CommentIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    commentable_idea(db, idea_id)
+    text = " ".join(payload.text.split())
+    if len(text) < 3:
+        raise HTTPException(status_code=422, detail="Comment is too short")
+    mine = db.scalar(select(func.count(Comment.id)).where(Comment.idea_id == idea_id, Comment.user_id == user.id)) or 0
+    if mine >= MAX_COMMENTS_PER_SURVEY:
+        raise HTTPException(status_code=429, detail="Too many comments in this survey")
+    comment = Comment(idea_id=idea_id, user_id=user.id, text=text)
+    db.add(comment)
+    db.commit()
+    db.refresh(comment)
+    return comment_view(comment, user)
+
+
 @router.post("/vote", response_model=VoteOut, status_code=201)
 def vote(payload: VoteIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     survey = db.get(Survey, payload.survey_id)

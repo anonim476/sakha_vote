@@ -1181,3 +1181,79 @@ def test_push_subscription_removed_when_service_says_gone_and_on_account_delete(
     assert client.delete("/api/auth/me", headers=author).status_code == 204
     with SessionLocal() as db:
         assert db.query(PushSubscription).count() == 0
+
+
+# — комментарии к идеям и удаление идеи модератором —
+def test_comments_on_idea_collecting_support_and_done(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    neighbour = login(NEIGHBOUR)
+    assert client.get(f"/api/ideas/{idea_id}/comments").json() == []
+    assert client.post(f"/api/ideas/{idea_id}/comments", json={"text": "Поддерживаю, очень нужно"}).status_code == 401
+    res = client.post(f"/api/ideas/{idea_id}/comments", json={"text": "Поддерживаю, очень нужно"}, headers=neighbour)
+    assert res.status_code == 201 and res.json()["mine"] is True
+    listed = client.get(f"/api/ideas/{idea_id}/comments").json()
+    assert [c["text"] for c in listed] == ["Поддерживаю, очень нужно"]
+    assert [i for i in client.get("/api/ideas").json() if i["id"] == idea_id][0]["comment_count"] == 1
+    # жалоба и модерация — те же, что у комментариев к голосованиям
+    cid = listed[0]["id"]
+    assert client.post(f"/api/comments/{cid}/report", json={"reason": "spam"}, headers=author).status_code == 201
+    mod = [c for c in client.get("/api/admin/comments", headers=admin).json() if c["id"] == cid][0]
+    assert mod["idea_id"] == idea_id and mod["survey_id"] is None and mod["survey_title"] == IDEA["title"] and mod["reports"] == 1
+    # на проверке у модератора комментариев нет
+    fresh = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    assert client.get(f"/api/ideas/{fresh}/comments").status_code == 404
+    assert client.post(f"/api/ideas/{fresh}/comments", json={"text": "Рано обсуждать"}, headers=neighbour).status_code == 404
+    # «Было — Стало»: реализованная идея тоже обсуждается
+    from app.database import SessionLocal
+    from app.models import Initiative
+    with SessionLocal() as db:
+        db.get(Initiative, idea_id).status = "completed"
+        db.commit()
+    assert client.post(f"/api/ideas/{idea_id}/comments", json={"text": "Сделали отлично"}, headers=neighbour).status_code == 201
+
+
+def test_old_comments_table_is_rebuilt_keeping_rows(tmp_path):
+    from sqlalchemy import create_engine, text, inspect as sa_inspect
+    from app import database
+    db_file = tmp_path / "old.db"
+    eng = create_engine(f"sqlite:///{db_file.as_posix()}")
+    with eng.begin() as c:
+        c.execute(text("CREATE TABLE comments (id INTEGER PRIMARY KEY, survey_id INTEGER NOT NULL, user_id INTEGER NOT NULL, "
+                       "text VARCHAR(500) NOT NULL, hidden BOOLEAN NOT NULL, created_at DATETIME NOT NULL)"))
+        c.execute(text("CREATE INDEX ix_comments_survey_id ON comments (survey_id)"))
+        c.execute(text("INSERT INTO comments VALUES (7, 1, 2, 'старый комментарий', 0, '2026-12-01 10:00:00')"))
+        c.execute(text("CREATE TABLE comment_reports (id INTEGER PRIMARY KEY, comment_id INTEGER NOT NULL REFERENCES comments (id), "
+                       "user_id INTEGER NOT NULL, reason VARCHAR(20) NOT NULL)"))
+        c.execute(text("INSERT INTO comment_reports VALUES (1, 7, 3, 'spam')"))
+    old_engine = database.engine
+    database.engine = eng
+    try:
+        database.migrate_comment_targets()
+        database.migrate_comment_targets()  # повторный запуск ничего не меняет
+    finally:
+        database.engine = old_engine
+    cols = {col["name"]: col for col in sa_inspect(eng).get_columns("comments")}
+    assert cols["survey_id"]["nullable"] and "idea_id" in cols
+    with eng.begin() as c:
+        assert c.execute(text("SELECT id, text FROM comments")).all() == [(7, "старый комментарий")]
+        c.execute(text("INSERT INTO comments (idea_id, user_id, text, hidden, created_at) VALUES (3, 2, 'к идее', 0, '2026-12-04 10:00:00')"))
+        # жалобы по-прежнему ссылаются на comments, а не на временную таблицу
+        ddl = c.execute(text("SELECT sql FROM sqlite_master WHERE name = 'comment_reports'")).scalar()
+        assert "comments__old" not in ddl and "REFERENCES comments" in ddl
+        assert c.execute(text("SELECT r.reason FROM comment_reports r JOIN comments m ON m.id = r.comment_id")).all() == [("spam",)]
+
+
+def test_moderator_removes_idea_collecting_support(client, login):
+    admin, author, idea_id = approved_idea(client, login)
+    resident = login(NEIGHBOUR)
+    assert client.post(f"/api/admin/ideas/{idea_id}/remove", json={"reason": "Нарушает правила"}, headers=resident).status_code == 403
+    assert client.post(f"/api/admin/ideas/{idea_id}/remove", json={"reason": "x"}, headers=admin).status_code == 422
+    res = client.post(f"/api/admin/ideas/{idea_id}/remove", json={"reason": "Такая идея уже реализована"}, headers=admin)
+    assert res.status_code == 200 and res.json()["status"] == "deleted"
+    assert client.get(f"/api/ideas/{idea_id}").status_code == 404
+    assert idea_id not in [i["id"] for i in client.get("/api/ideas").json()]
+    notes = client.get("/api/notifications?limit=10", headers=author).json()["items"]
+    assert notes[0]["kind"] == "removed" and notes[0]["comment"] == "Такая идея уже реализована"
+    # удалить можно только на сборе поддержки
+    fresh = client.post("/api/ideas", json=IDEA, headers=author).json()["id"]
+    assert client.post(f"/api/admin/ideas/{fresh}/remove", json={"reason": "Нарушает правила"}, headers=admin).status_code == 409

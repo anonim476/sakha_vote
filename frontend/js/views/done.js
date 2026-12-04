@@ -44,6 +44,7 @@
               '<div><p class="fw" ' + UI.i18n('ba.after') + '></p>' + photo((idea.resultPhotos || [])[0] || idea.resultPhoto, 'ba.noPhoto') +
                 (idea.resultComment ? '<p class="mut t-md">' + UI.esc(idea.resultComment) + '</p>' : '') + '</div>' +
             '</div>' +
+            '<p><a class="btn s" href="#/idea/' + idea.id + '?c=1" ' + UI.i18n(idea.commentCount ? 'ba.discussN' : 'ba.discuss', { n: idea.commentCount }) + '></a></p>' +
           '</article>';
       }).join('') + '</div>' + (list.translated ? '<p class="hint mt-note" style="margin-top:16px" ' + UI.i18n('mt.note') + '></p>' : ''));
     }).catch(function () {

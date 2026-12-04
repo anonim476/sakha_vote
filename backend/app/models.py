@@ -212,12 +212,15 @@ class Comment(Base):
     __tablename__ = "comments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    survey_id: Mapped[int] = mapped_column(ForeignKey("surveys.id"), index=True)
+    # комментарий либо к голосованию, либо к идее (сбор поддержки, работа, «Было — Стало»)
+    survey_id: Mapped[int | None] = mapped_column(ForeignKey("surveys.id"), nullable=True, index=True)
+    idea_id: Mapped[int | None] = mapped_column(ForeignKey("initiatives.id"), nullable=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     text: Mapped[str] = mapped_column(String(500))
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    survey: Mapped[Survey] = relationship()
+    survey: Mapped[Survey | None] = relationship()
+    idea: Mapped["Initiative | None"] = relationship()
     user: Mapped[User] = relationship()
 
 
@@ -293,7 +296,7 @@ class PushSubscription(Base):
 
 # события идеи, о которых автору приходит уведомление на телефон (как и на сайте)
 PUSH_KINDS = ("approved", "rejected", "revision", "support_reached", "voting_started", "voting_closed",
-              "in_progress", "progress_updated", "completed", "deletion_declined", "deleted")
+              "in_progress", "progress_updated", "completed", "deletion_declined", "deleted", "removed")
 
 
 class IdeaEvent(Base):

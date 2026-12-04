@@ -6,7 +6,7 @@
     support: 'status.support', ready: 'status.ready', voting: 'status.voting', work: 'status.work', done: 'status.done' };
   var BADGE = { draft: 'b-gray', moderation: 'b-gray', revision: 'b-late', rejected: 'b-late', support: 'b-info', ready: 'b-gold', voting: 'b-gold', work: 'b-work', done: 'b-ok' };
   // в истории показываем пояснение только у этих событий
-  var WITH_COMMENT = { voting_closed: 'event.winner', rejected: 'event.reason', revision: 'event.reason', deletion_requested: 'event.reason', completed: 'event.result', progress_updated: 'event.result' };
+  var WITH_COMMENT = { voting_closed: 'event.winner', removed: 'event.reason', rejected: 'event.reason', revision: 'event.reason', deletion_requested: 'event.reason', completed: 'event.result', progress_updated: 'event.result' };
 
   function gallery(urls, fallback, label) {
     if (!urls.length) return fallback ? '<img class="idea-cover" src="' + UI.esc(fallback) + '" alt="">' : '';
@@ -78,6 +78,8 @@
   }
 
   // место на карте: мини-карта, ссылка на общую карту; автору — «Изменить место», пока не начались работы
+  // где на странице идеи есть комментарии (у голосования — свои, на странице голосования)
+  var COMMENTABLE = ['support', 'ready', 'work', 'done'];
   var PLACE_EDITABLE = ['draft', 'revision', 'moderation', 'support', 'ready', 'voting'];
   function placeHtml(idea, own) {
     var canMove = own && PLACE_EDITABLE.indexOf(idea.status) >= 0;
@@ -115,6 +117,7 @@
               '<p class="idea-text" id="idea-text">' + UI.esc(idea.description) + '</p>' +
               placeHtml(idea, own) +
               resultHtml(idea) +
+              (COMMENTABLE.indexOf(idea.status) >= 0 ? '<section class="comments idea-comments" id="idea-comments" aria-labelledby="comments-title"></section>' : '') +
             '</article>' +
             '<aside class="idea-side">' +
               '<div class="card">' + sideHtml(idea, own) + '<p class="error-text" id="idea-msg" role="alert" hidden></p></div>' +
@@ -125,6 +128,12 @@
       UI.apply(view);
       translate(idea);
       showPlace(idea);
+      var cbox = view.querySelector('#idea-comments');
+      if (cbox && window.Comments) {
+        window.Comments.idea(cbox, idea.id);
+        // переход из «Было — Стало» по ссылке «Обсудить»: сразу к комментариям
+        if (ctx.params && ctx.params.get('c')) setTimeout(function () { cbox.scrollIntoView({ block: 'start' }); }, 300);
+      }
     }
     // мини-карта с местом идеи
     var placeMap = null;

@@ -1,7 +1,7 @@
 // F.5 — сквозной вход: телефон → код → выбор округа. Токен сохраняется в API (localStorage).
 (function () {
   var Views = window.Views = window.Views || {};
-  var STEPS = ['phone', 'code', 'district'];
+  var STEPS = ['phone', 'code', 'district', 'name'];
 
   Views.login = function (view, ctx) {
     var requested = ctx.params.get('next') || '';
@@ -40,8 +40,8 @@
     function stepsHtml() {
       var n = Math.max(0, STEPS.indexOf(state.step)) + 1;
       var dots = '';
-      for (var i = 0; i < 3; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
-      return '<div class="stp" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="' + n + '" ' +
+      for (var i = 0; i < STEPS.length; i++) dots += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+      return '<div class="stp" role="progressbar" aria-valuemin="1" aria-valuemax="' + STEPS.length + '" aria-valuenow="' + n + '" ' +
           UI.i18nAria('login.step', { n: n }) + '>' + dots + '</div>' +
         '<p class="hint" style="margin-bottom:16px" ' + UI.i18n('login.step', { n: n }) + '></p>';
     }
@@ -170,6 +170,19 @@
       }).join('');
     }
 
+    // первый вход: после округа — имя для подписи под комментариями и идеями (можно пропустить)
+    function nameHtml() {
+      return '<form class="card" novalidate>' +
+          '<h1 style="font-size:30px" ' + UI.i18n('name.title') + '></h1>' +
+          '<p class="mut" style="margin-top:12px" ' + UI.i18n('profile.nameHint') + '></p>' +
+          '<div class="fld"><label for="lg-name" ' + UI.i18n('profile.name') + '></label>' +
+            '<input class="inp" id="lg-name" maxlength="40" autocomplete="given-name" aria-describedby="lg-name-err"></div>' +
+          '<p class="error-text" id="lg-name-err" role="alert" ' + UI.i18n('profile.nameError') + ' hidden></p>' +
+          '<button class="btn p main blk" type="submit" ' + UI.i18n('name.save') + '></button>' +
+          '<button class="btn s blk" type="button" id="lg-skip" style="margin-top:12px" ' + UI.i18n('name.skip') + '></button>' +
+        '</form>';
+    }
+
     function districtHtml() {
       return '<form class="card" novalidate>' +
           '<h1 style="font-size:30px" ' + UI.i18n('district.title') + '></h1>' +
@@ -218,10 +231,10 @@
     }
 
     function paint() {
-      // шаг выбора округа идёт уже после входа
-      var authed = window.API.isAuthed() && state.step !== 'district';
+      // шаги выбора округа и имени идут уже после входа
+      var authed = window.API.isAuthed() && state.step !== 'district' && state.step !== 'name';
       var inner = authed ? authedHtml() : stepsHtml() +
-        (state.step === 'phone' ? phoneHtml() : state.step === 'esia' || state.step === 'esiaAllow' ? esiaHtml() : state.step === 'code' ? codeHtml() : districtHtml());
+        (state.step === 'phone' ? phoneHtml() : state.step === 'esia' || state.step === 'esiaAllow' ? esiaHtml() : state.step === 'code' ? codeHtml() : state.step === 'name' ? nameHtml() : districtHtml());
 
       view.innerHTML = '<section style="padding:40px 0 64px"><div class="c wrap">' +
           (authed || state.step !== 'phone' || !ctx.params.get('next') ? '' :
@@ -317,8 +330,7 @@
         var errEl = view.querySelector('#lg-phone-err');
         var submit = form.querySelector('button[type=submit]');
 
-        inp.addEventListener('input', function () {
-          inp.value = UI.maskPhone(inp.value);
+        UI.bindPhoneInput(inp, function () {
           inp.removeAttribute('aria-invalid');
           if (errEl) errEl.hidden = true;
         });
@@ -457,6 +469,26 @@
         return;
       }
 
+      if (state.step === 'name') {
+        var nameInp = view.querySelector('#lg-name');
+        var nameErr = view.querySelector('#lg-name-err');
+        var saveBtn = form.querySelector('button[type=submit]');
+        nameInp.addEventListener('input', function () { nameErr.hidden = true; nameInp.removeAttribute('aria-invalid'); });
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var name = nameInp.value.trim();
+          if (!name) { finish(); return; }
+          saveBtn.disabled = true;
+          window.API.updateProfile(name).then(finish).catch(function () {
+            saveBtn.disabled = false;
+            nameErr.hidden = false;
+            nameInp.setAttribute('aria-invalid', 'true');
+            nameInp.focus();
+          });
+        });
+        view.querySelector('#lg-skip').addEventListener('click', finish);
+        return;
+      }
       if (state.step === 'district') {
         var radios = [].slice.call(view.querySelectorAll('input[name=lg-district]'));
         var btn2 = form.querySelector('button[type=submit]');
@@ -475,7 +507,10 @@
           }
           btn2.disabled = true;
           window.API.setDistrict(state.districtId).then(function () {
-            finish();
+            state.step = 'name';
+            paint();
+            var nameInp = view.querySelector('#lg-name');
+            if (nameInp) nameInp.focus();
           }).catch(function (err) {
             btn2.disabled = false;
             var problem = view.querySelector('#lg-district-err');
